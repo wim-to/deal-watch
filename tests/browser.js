@@ -153,13 +153,13 @@ try {
       seen.push([tab.url, tab.active, group?.title, group?.collapsed]);
     });
   });
-  for (let i = 0; i < 8 && Object.keys(saved).length < offers.length; i++) {
-    await page.click('#check');
-    await page.waitForSelector('#check:not([disabled])', { timeout: 120000 });
-    assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
-  }
-  await shoot('checked');
+  // One click works through the whole list.
   await page.click('#check');
+  await page.waitForFunction(() => document.querySelectorAll('#history li').length > 0);
+  await shoot('checking');
+  await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
+  assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
+  await shoot('checked');
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
 
   assert.match(await page.textContent('#last'), new RegExp(`^${offers.length} of ${offers.length} offers checked`));
@@ -200,10 +200,10 @@ try {
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
   // After an update, only the offers without a selector are read again, once.
   await worker.evaluate(() => chrome.storage.local.set({ updatedAt: Date.now() }));
+  await worker.evaluate(() => chrome.storage.session.remove('visits'));
   await page.click('#check');
   await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
   assert.deepEqual([...retried].sort(), Object.keys(found).filter((id) => found[id][0] === 'Selector nodig').sort());
-  await page.click('#check');
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
 
   const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));

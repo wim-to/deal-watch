@@ -42,10 +42,7 @@
     "message": "Jetzt prüfen"
   },
   "checking": {
-    "message": "Einige Angebote werden geprüft…"
-  },
-  "alreadyChecking": {
-    "message": "Es läuft bereits eine Prüfung."
+    "message": "Prüfung läuft … Du kannst dieses Fenster schließen, dann geht es langsamer weiter."
   },
   "nothingDue": {
     "message": "Alles ist aktuell."

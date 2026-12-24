@@ -15,7 +15,7 @@ tests/             unit tests, and browser.js for the whole extension
 
 ## A round
 
-1. An alarm wakes the worker every minute. A Web Lock keeps two rounds from overlapping.
+1. An alarm wakes the worker every minute. **Check now** runs rounds one after another while the popup is open, with 30 seconds of rest per shop. A Web Lock keeps two rounds from overlapping.
 2. Notion returns the offers that were never checked, or else those checked longest ago. After an update, offers on "Selector nodig" go first, once. Up to ten are taken, each from a different shop, and four are read side by side.
 3. The page is downloaded with the browser's cookies and parsed offscreen, without running its scripts. When that gives no price, the page opens in a muted tab, in a collapsed tab group named Deal Watch, two at most at a time.
 4. `extract.js` looks in this order: the shop's selector from Shops, JSON-LD, microdata, meta tags, the standard themes of common platforms. With a selector, JSON-LD still decides whether the wanted size is sold out.

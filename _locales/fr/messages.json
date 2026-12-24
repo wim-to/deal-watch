@@ -42,10 +42,7 @@
     "message": "Vérifier"
   },
   "checking": {
-    "message": "Vérification de quelques offres…"
-  },
-  "alreadyChecking": {
-    "message": "Une vérification est déjà en cours."
+    "message": "Vérification en cours… Vous pouvez fermer cette fenêtre, elle continuera plus lentement."
   },
   "nothingDue": {
     "message": "Tout est à jour."
