@@ -8,15 +8,15 @@ A Chrome extension that rereads the prices of the offers in a Notion database an
 | [Installation](docs/installation.md) | Notion token, loading the extension, updating |
 | [Architecture](docs/architecture.md) | How a price gets from a shop to Notion |
 | [Technical decisions](docs/decisions.md) | Trade-offs and what was rejected |
-| [Agent skill](.claude/skills/deal-watch/SKILL.md) | What the daily agent does, and the meaning of every Notion field |
+| [Agent skill](.claude/skills/deal-watch/SKILL.md) | What the agent does in its recurring round, how to set it up, and the meaning of every Notion field |
 
 ## What it does
 
-- Every minute it takes up to ten offers from Notion, each from another shop, that weren't checked in the last 20 hours.
+- Every minute it takes up to ten offers from Notion, each from another shop, that are due. You choose how often a price is reread, from every 6 hours to every week.
 - It reads the price from the data shops publish for search engines, from the standard layout of Amazon, WooCommerce, Magento, PrestaShop, Shopify and Shopware, or with a CSS selector the agent saved for that shop.
 - For shoes it follows the wanted sizes: a pair that is sold out in your size counts as sold out, where the shop says so.
 - It never guesses. Several prices, another currency or an unlikely jump are left for the agent to look at.
-- The popup shows the last checks, pauses checking and works through the list at once, in English, Dutch, French, German, Spanish and Italian.
+- The popup shows the last checks and what is left, pauses checking and works through the list at once, in English, Dutch, French, German, Spanish and Italian.
 
 It works while Chrome is open. Some shops only show their price in a real page; for those a tab opens in a collapsed tab group and closes by itself.
 

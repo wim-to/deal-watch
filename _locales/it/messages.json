@@ -42,10 +42,10 @@
     "message": "Controlla ora"
   },
   "checking": {
-    "message": "Controllo in corso… Puoi chiudere questa finestra, continuerà più lentamente."
+    "message": "Controllo di tutte le offerte… Puoi chiudere questa finestra."
   },
-  "nothingDue": {
-    "message": "È tutto aggiornato."
+  "upToDate": {
+    "message": "È tutto aggiornato"
   },
   "statusSoldOut": {
     "message": "Esaurito"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Qualcosa è andato storto: $1"
   },
-  "progress": {
-    "message": "$1 di $2 offerte controllate"
+  "left": {
+    "message": "Ancora $1 da controllare"
+  },
+  "every": {
+    "message": "Frequenza"
+  },
+  "every6": {
+    "message": "Ogni 6 ore"
+  },
+  "every12": {
+    "message": "Ogni 12 ore"
+  },
+  "every24": {
+    "message": "Ogni giorno"
+  },
+  "every48": {
+    "message": "Ogni 2 giorni"
+  },
+  "every168": {
+    "message": "Ogni settimana"
   }
 }

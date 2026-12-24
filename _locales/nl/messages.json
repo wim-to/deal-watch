@@ -42,10 +42,10 @@
     "message": "Nu controleren"
   },
   "checking": {
-    "message": "Bezig… Je mag dit venster sluiten, het gaat dan trager verder."
+    "message": "Alle aanbiedingen worden gecontroleerd… Je mag dit venster sluiten."
   },
-  "nothingDue": {
-    "message": "Alles is bijgewerkt."
+  "upToDate": {
+    "message": "Alles is bijgewerkt"
   },
   "statusSoldOut": {
     "message": "Uitverkocht"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Er ging iets mis: $1"
   },
-  "progress": {
-    "message": "$1 van $2 aanbiedingen gecontroleerd"
+  "left": {
+    "message": "Nog $1 te controleren"
+  },
+  "every": {
+    "message": "Hoe vaak"
+  },
+  "every6": {
+    "message": "Elke 6 uur"
+  },
+  "every12": {
+    "message": "Elke 12 uur"
+  },
+  "every24": {
+    "message": "Elke dag"
+  },
+  "every48": {
+    "message": "Elke 2 dagen"
+  },
+  "every168": {
+    "message": "Elke week"
   }
 }

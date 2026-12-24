@@ -88,16 +88,17 @@ function historyRow(entry) {
 }
 
 async function render() {
-  const state = await chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null, progress: null });
+  const state = await chrome.storage.local.get({ token: '', tables: null, enabled: true, every: 24, history: [], problem: null, lastCheck: null, left: null });
   $('setup').hidden = Boolean(state.token);
   $('main').hidden = !state.token;
   showProblem(state.problem);
   if (!state.token) return;
   $('enabled').checked = state.enabled;
-  const { progress, lastCheck } = state;
+  $('every').value = String(state.every);
+  const { left, lastCheck } = state;
   if (!lastCheck) $('last').textContent = t('neverChecked');
-  else if (!progress) $('last').textContent = t('lastCheck', ago(lastCheck));
-  else $('last').textContent = `${t('progress', [String(progress.done), String(progress.total)])} · ${ago(lastCheck)}`;
+  else if (!left) $('last').textContent = t('lastCheck', ago(lastCheck));
+  else $('last').textContent = `${left.count ? t('left', String(left.count)) : t('upToDate')} · ${ago(lastCheck)}`;
   $('open').hidden = !state.tables.offers.url;
   if (state.tables.offers.url) $('open').href = state.tables.offers.url;
   $('history').replaceChildren(...state.history.map(historyRow));
@@ -117,40 +118,34 @@ $('setup').addEventListener('submit', async (event) => {
   $('check').focus();
 });
 
-let stop = false;
-
 $('enabled').addEventListener('change', () => {
-  stop = !$('enabled').checked;
   send('enable', { enabled: $('enabled').checked });
 });
 
+$('every').addEventListener('change', () => send('setEvery', { every: Number($('every').value) }));
+
 $('sign-out').addEventListener('click', async () => {
-  stop = true;
   await send('signOut');
   await render();
   $('token').focus();
 });
 
-$('check').addEventListener('click', async () => {
-  $('check').disabled = true;
-  // With automatic checking off, closing the popup does stop it.
-  $('status').textContent = $('enabled').checked ? t('checking') : '';
-  // Round after round while the popup is open. Once it closes, the worker goes on at its own pace.
-  stop = false;
-  let answer;
-  let first = true;
-  do {
-    answer = await send('checkNow', { first });
-    if (answer.busy || (answer.more && !answer.checked)) await new Promise((resolve) => setTimeout(resolve, 3000));
-    if (!answer.busy) first = false;
-  } while (!stop && (answer.busy || answer.more));
-  $('check').disabled = false;
-  $('status').textContent = stop || answer.failed ? '' : t('nothingDue');
+/** The worker checks the list; closing the popup changes nothing. */
+function showWork(work) {
+  $('check').disabled = work === 'busy';
+  $('status').textContent = work === 'busy' ? t('checking') : '';
+}
+
+$('check').addEventListener('click', () => {
+  showWork('busy');
+  send('checkNow');
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') render();
+  if (area === 'session' && changes.work) showWork(changes.work.newValue);
 });
 
 localize();
 render();
+chrome.storage.session.get('work').then(({ work }) => showWork(work));

@@ -1,11 +1,11 @@
 ---
 name: deal-watch
-description: Run the daily Deal Watch round - find new webshop offers for the products in the Notion database Deals, fix shops the browser extension can't read by finding a CSS selector for the price, and report price changes. Use for the scheduled deal check, "find new deals", "check the deals", "fix the selectors", "zoek nieuwe aanbiedingen", "check de deals", "wat is er in prijs gedaald".
+description: Run the recurring Deal Watch round, or set it up as a scheduled task - find new webshop offers for the products in the Notion database Deals, fix shops the browser extension can't read by finding a CSS selector for the price, and report price changes. Use for the scheduled deal check, "set up deal watch", "schedule the discovery", "find new deals", "check the deals", "fix the selectors", "stel deal watch in", "zoek nieuwe aanbiedingen", "check de deals", "wat is er in prijs gedaald".
 ---
 
 # Who does what
 
-The browser extension in this repository rereads the price of every known offer about once a day, on the user's own computer. The agent does what needs judgement: finding offers, confirming them, repairing what the extension can't read, and reporting. Leave routine price checks to the extension.
+The browser extension in this repository rereads the price of every known offer as often as the user chose in its popup, on the user's own computer. The agent does what needs judgement: finding offers, confirming them, repairing what the extension can't read, and reporting. Leave routine price checks to the extension.
 
 Notion is the only link between the two:
 
@@ -21,6 +21,17 @@ Notion is the only link between the two:
 | `Laatst gecontroleerd`, `Controle`, `Controledetail` | extension | When it last looked, the outcome, and the reason |
 
 Only webshops are in scope, not second-hand marketplaces.
+
+# Setting up the recurring round
+
+When the user asks to set this up, or no recurring task runs the round yet and the user wants one:
+
+1. Ask how often discovery should run and at what time, proposing once a day. This is separate from the extension's own setting, which only decides how often known prices are reread.
+2. Look for an existing recurring task that already does this, and change that one instead of adding a second.
+3. Make sure the task can reach the Notion database Deals, this skill and a way to open web pages. Name what is missing and how to connect it before creating the task.
+4. Create it with the scheduling feature of the environment the agent runs in, in the user's time zone, with a prompt that only says to use this skill and run the full round. When there is no such feature, give the user that prompt and the schedule to enter themselves.
+
+This is done when the task exists and the user knows its schedule and where its reports arrive.
 
 # The round
 

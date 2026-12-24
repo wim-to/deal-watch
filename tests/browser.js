@@ -91,7 +91,7 @@ function notion(req, body) {
     const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
     const retry = JSON.stringify(body.filter ?? '').includes('"equals":"Selector nodig"');
     const updated = body.filter?.and?.at(-1).date?.before;
-    const stuck = () => offers.filter(({ id }) => saved[id].Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
+    const stuck = () => current.filter(({ id }) => saved[id].Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
     const recent = JSON.stringify(body.filter ?? '').includes('"before"');
     const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id] } }));
     const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : retry ? stuck() : recent ? [] : current;
@@ -166,13 +166,22 @@ try {
   // One click works through the whole list.
   await page.click('#check');
   await page.waitForFunction(() => document.querySelectorAll('#history li').length > 0);
+  // It goes on without the popup, and a reopened popup says so.
+  await page.goto('about:blank');
+  const before = Object.keys(saved).length;
+  for (let i = 0; i < 400 && Object.keys(saved).length < before + 8; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(Object.keys(saved).length >= before + 8, 'checking stopped with the popup');
+  await page.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
+  await page.waitForSelector('#check[disabled]');
+  // The counter keeps up with every offer, not with every round.
+  const shown = await page.evaluate(() => chrome.storage.local.get(['left', 'history']));
+  if (shown.history.length < 30) assert.equal(shown.left.count, offers.length - shown.history.length);
   await shoot('checking');
   await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
   assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
   await shoot('checked');
-  await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
+  assert.match(await page.textContent('#last'), /^Everything is up to date · /);
 
-  assert.match(await page.textContent('#last'), new RegExp(`^${offers.length} of ${offers.length} offers checked`));
   const found = Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, [p.Controle.select.name, p.Artikelprijs?.number ?? null]]));
   assert.deepEqual(found, {
     'simple.test': ['OK', 59.95],
@@ -217,14 +226,22 @@ try {
   await worker.evaluate(() => chrome.storage.local.set({ updatedAt: Date.now() }));
   await worker.evaluate(() => chrome.storage.session.remove('visits'));
   await page.click('#check');
+  // The offers that are read again are counted too.
+  const again = Object.values(found).filter(([status]) => status === 'Selector nodig').length;
+  await page.waitForFunction((n) => document.getElementById('last').textContent.startsWith(`${n} left`), again);
   await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
   assert.deepEqual([...retried].sort(), Object.keys(found).filter((id) => found[id][0] === 'Selector nodig').sort());
-  await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
+  assert.match(await page.textContent('#last'), /^Everything is up to date · /);
 
   const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));
   assert.ok(seen.length && seen.every(([, active, title, collapsed]) => !active && title === 'Deal Watch' && collapsed), JSON.stringify(seen));
   console.log(`${seen.length} pages were read in a collapsed group; the group was made ${groups} times.`);
   assert.equal(context.pages().filter((p) => p.url().includes('.test')).length, 0, 'a shop tab stayed open');
+
+  // Checked just now, so due again only once the interval is over.
+  await page.selectOption('#every', '6');
+  await page.waitForFunction(() => chrome.storage.local.get().then(({ every, left }) => every === 6 && !left));
+  await shoot('interval');
 
   await page.click('#sign-out');
   await page.waitForSelector('#setup:not([hidden])');

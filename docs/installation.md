@@ -19,6 +19,12 @@ Treat the token like a password: whoever has it can read and change that databas
 
 The first round starts within a minute. A list of 380 offers takes about 40 minutes at best the first time, and longer when many offers come from the same shop or need a tab. You can close the browser or the laptop at any moment; it continues where it was.
 
+**How often** in the popup sets how often a price is reread. **Check now** works through everything that is due at once, also with the popup closed.
+
+## 3. Schedule the discovery
+
+Give your AI agent the [skill](../.claude/skills/deal-watch/SKILL.md) and ask it to set up Deal Watch. It asks how often to look for new offers and creates the recurring task.
+
 ## Updating
 
 Replace the files in the folder and click the reload arrow on the extension's card in `chrome://extensions`.

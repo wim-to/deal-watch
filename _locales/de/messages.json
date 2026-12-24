@@ -42,10 +42,10 @@
     "message": "Jetzt prüfen"
   },
   "checking": {
-    "message": "Prüfung läuft … Du kannst dieses Fenster schließen, dann geht es langsamer weiter."
+    "message": "Alle Angebote werden geprüft … Du kannst dieses Fenster schließen."
   },
-  "nothingDue": {
-    "message": "Alles ist aktuell."
+  "upToDate": {
+    "message": "Alles ist aktuell"
   },
   "statusSoldOut": {
     "message": "Ausverkauft"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Etwas ist schiefgelaufen: $1"
   },
-  "progress": {
-    "message": "$1 von $2 Angeboten geprüft"
+  "left": {
+    "message": "Noch $1 zu prüfen"
+  },
+  "every": {
+    "message": "Wie oft"
+  },
+  "every6": {
+    "message": "Alle 6 Stunden"
+  },
+  "every12": {
+    "message": "Alle 12 Stunden"
+  },
+  "every24": {
+    "message": "Täglich"
+  },
+  "every48": {
+    "message": "Alle 2 Tage"
+  },
+  "every168": {
+    "message": "Wöchentlich"
   }
 }
