@@ -54,7 +54,8 @@ function ago(time) {
 function historyRow(entry) {
   const link = document.createElement('a');
   link.className = 'check';
-  link.href = entry.url;
+  // The address comes from Notion.
+  if (/^https:\/\//i.test(entry.url)) link.href = entry.url;
   link.target = '_blank';
   link.rel = 'noreferrer';
 
@@ -83,6 +84,7 @@ function historyRow(entry) {
   }
   link.append(text, result);
   const item = document.createElement('li');
+  item.dataset.key = `${entry.at} ${entry.url}`;
   item.append(link);
   return item;
 }
@@ -101,7 +103,12 @@ async function render() {
   else $('last').textContent = `${left.count ? t('left', String(left.count)) : t('upToDate')} · ${ago(lastCheck)}`;
   $('open').hidden = !state.tables.offers.url;
   if (state.tables.offers.url) $('open').href = state.tables.offers.url;
+  // A new check comes in every few seconds; keep the place of someone going through the list.
+  const focused = document.activeElement?.closest?.('#history li')?.dataset.key;
+  const scrolled = $('history').scrollTop;
   $('history').replaceChildren(...state.history.map(historyRow));
+  $('history').scrollTop = scrolled;
+  if (focused) [...$('history').children].find((item) => item.dataset.key === focused)?.firstChild.focus({ preventScroll: true });
   $('history').hidden = !state.history.length;
   $('empty').hidden = state.history.length > 0;
 }

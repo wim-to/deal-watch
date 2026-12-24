@@ -57,7 +57,10 @@ body {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
   width: 360px;
+  max-height: 600px; /* Chrome's largest popup; the list gives way, so the buttons stay in view */
   font-family: system-ui, "Segoe UI", Roboto, "Google Sans", Arial, sans-serif;
   font-size: 13px;
   line-height: 20px;
@@ -110,13 +113,29 @@ body {
   padding: 16px;
 }
 
+#main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#main > * {
+  flex: 0 0 auto;
+}
+
+#main > .recent {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
 .card {
   overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--surface);
 }
 
-.card > * + * {
+.card > .row + .row {
   border-top: 1px solid var(--divider);
 }
 
@@ -333,6 +352,8 @@ input[type="password"]:focus {
 }
 
 .history {
+  flex: 1;
+  min-width: 0;
   max-height: 264px;
   margin: 0;
   padding: 0;

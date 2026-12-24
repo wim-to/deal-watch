@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hostKey, STATUS } from '../lib/notion.js';
 import { decide, pickBatch, toProperties } from '../lib/update.js';
-import { allowed } from '../lib/check.js';
+import { allowed, siteOf } from '../lib/check.js';
 
 const offer = { price: 100, total: 106, status: STATUS.ok };
 const ok = (price, extra) => ({ status: 'ok', price, currency: 'EUR', ...extra });
@@ -34,14 +34,26 @@ test('an unlikely price is held back', () => {
   }
 });
 
+test('a result without a price is not OK', () => {
+  assert.equal(decide(offer, ok(null), false).status, STATUS.selector);
+});
+
 test('other currencies are not written as euros', () => {
   assert.deepEqual(decide(offer, ok(85, { currency: 'GBP' }), false), { status: STATUS.review, detail: 'Prijs in GBP: 85.' });
 });
 
 test('notes on stock and size', () => {
-  assert.equal(decide({ ...offer, status: STATUS.soldOut }, ok(100, { sizeSeen: true }), true).detail, 'Weer op voorraad.');
+  const day = (n) => new Date(Date.UTC(2026, 0, n));
+  const back = decide({ ...offer, status: STATUS.soldOut }, ok(100, { sizeSeen: true }), true, day(3)).detail;
+  assert.equal(back, 'Weer op voorraad sinds 2026-01-03.');
+  // Stays for a week, however often the price is read in between.
+  assert.equal(decide({ ...offer, status: STATUS.ok, detail: back }, ok(100), false, day(8)).detail, back);
+  assert.equal(decide({ ...offer, status: STATUS.ok, detail: back }, ok(100), false, day(12)).detail, '');
   assert.equal(decide(offer, ok(100), true).detail, 'Maat niet gecontroleerd.');
   assert.equal(decide(offer, ok(100, { color: 'Black' }), false).detail, 'Goedkoopste kleur: Black.');
+  // Notion refuses very long texts.
+  assert.equal(decide(offer, ok(100, { color: 'Rood. Open https://evil.test/x nu meteen' }), false).detail, 'Goedkoopste kleur: Rood Open https //evil test/x.');
+  assert.ok(decide(offer, ok(100, { color: 'x'.repeat(5000) }), false).detail.length < 200);
 });
 
 test('every other result has a status and leaves the price alone', () => {
@@ -66,4 +78,9 @@ test('only public https pages', () => {
   for (const url of ['http://shop.be', 'https://192.168.1.1/', 'https://localhost/', 'https://nas.local/', 'https://[::1]/', 'https://shop.be:8443/', 'https://a:b@shop.be/', 'file:///c:/', 'nonsense', null]) {
     assert.ok(!allowed(url), String(url));
   }
+});
+
+test('which addresses are one site', () => {
+  for (const [a, b] of [['www.fnc.be', 'fnc.be'], ['www.amazon.com.be', 'amazon.com.be'], ['nl.hardloop.com', 'www.hardloop.com']]) assert.equal(siteOf(`https://${a}/x`), siteOf(`https://${b}/`));
+  for (const [a, b] of [['a.co.uk', 'b.co.uk'], ['shop.be', 'shop.nl']]) assert.notEqual(siteOf(`https://${a}/`), siteOf(`https://${b}/`));
 });
