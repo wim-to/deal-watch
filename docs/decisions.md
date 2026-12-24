@@ -20,6 +20,10 @@ Many shops publish their price as structured data for search engines, which surv
 
 Looked at on 2026-12-24: PriceGhost, PriceBuddy, Discount Bandit and Mozilla's Price Wise. The first three are servers, and none has rules for the outdoor shops followed here. Price Wise scores a rendered page with a model trained on dollar prices, and has been unmaintained since 2019. PriceGhost and Discount Bandit did confirm where Amazon puts its price. No code was copied.
 
+## Amazon without a main offer is sold out
+
+When Amazon shows only "See all buying options", other sellers may still have the product, possibly used. The user counts this as sold out.
+
 ## Never guess
 
 A page that names its colours counts with the cheapest colour in stock, and says which. Several other prices, a "from" price, another currency, or a price under half or over double the known one are not saved as the price. A missed deal comes back in the agent's list; a wrong price would hide in the report.

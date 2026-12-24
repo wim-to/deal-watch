@@ -43,6 +43,9 @@ const SHOPS = {
   'shopify-from.test': () => '<div class="product__info-container"><div class="price"><div class="price__regular"><span class="price-item price-item--regular">Vanaf €85,00</span></div></div></div>',
   'amazon.test': () => '<div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen"> </span><span aria-hidden="true"><span class="a-price-whole">104<span class="a-price-decimal">,</span></span><span class="a-price-fraction">95</span><span class="a-price-symbol">€</span></span></span><span class="a-price a-text-price"><span class="a-offscreen">149,95 €</span></span></div>',
   'amazon-apex.test': () => '<div id="apex_offerDisplay_desktop"><span class="a-price"><span class="a-offscreen">€104.95</span><span aria-hidden="true">€104.95</span></span></div>',
+  'amazon-options.test': () => '<div id="corePrice_feature_div"></div><div id="unqualifiedBuyBox"><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span></div>',
+  'amazon-out.test': () => '<div id="outOfStock"><span class="a-color-price">Currently unavailable.</span></div>',
+  'amazon-both.test': () => '<div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">€89.95</span></span></div><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span>',
   'amazon-range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
   'ski.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span><del>€ 65</del></div><form class="pdp-form"><input type="radio" class="pdp-size-input"></form><span class="pdp-card-price">€ 10</span>',
   'ski-out.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span></div><form class="pdp-form"><input type="radio" class="pdp-size-input" disabled></form>',
@@ -189,13 +192,16 @@ try {
     'shopify-from.test': ['Selector nodig', null],
     'amazon.test': ['OK', 104.95],
     'amazon-apex.test': ['OK', 104.95],
+    'amazon-options.test': ['Uitverkocht', null],
+    'amazon-out.test': ['Uitverkocht', null],
+    'amazon-both.test': ['OK', 89.95],
     'amazon-range.test': ['Selector nodig', null],
     'ski.test': ['OK', 52],
     'ski-out.test': ['Selector nodig', null],
     'shopware.test': ['OK', 92.5],
   });
   const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
-  assert.equal(new Set(history.map((entry) => entry.url)).size, offers.length, 'checks lost from the history');
+  assert.equal(new Set(history.map((entry) => entry.url)).size, Math.min(offers.length, 30), 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
   // After an update, only the offers without a selector are read again, once.

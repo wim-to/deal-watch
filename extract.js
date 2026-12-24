@@ -220,6 +220,9 @@
 
   const AMAZON = ':is(#corePriceDisplay_desktop_feature_div, #corePrice_feature_div, #apex_offerDisplay_desktop, #apex_desktop_newAccordionRow)';
 
+  // Only "See all buying options", without a price of its own: nothing to buy at a known price.
+  const AMAZON_NO_OFFER = `body:not(:has(${AMAZON} .a-price)) :is(#unqualifiedBuyBox, #buybox-see-all-buying-choices)`;
+
   /**
    * Where the standard themes of common platforms put the price of the product itself, taken from
    * their own templates or pages. Many shops keep these class names. `from` marks a "from" price, and
@@ -230,7 +233,7 @@
     { name: 'magento', price: '.product-info-main .price-box [data-price-type="finalPrice"]', attribute: 'data-price-amount', soldOut: '.product-info-main .stock.unavailable', from: '.product-info-main .normal-price .price-label' },
     { name: 'prestashop', price: '.product-prices .current-price-value', attribute: 'content', soldOut: '#product-availability .alert-danger' },
     { name: 'shopify', price: '.product__info-container .price--on-sale .price-item--sale, .product__info-container .price:not(.price--on-sale) .price__regular span.price-item--regular', soldOut: '.product__info-container .price--sold-out' },
-    { name: 'amazon', price: `${AMAZON} .a-price:not(.a-text-price)`, soldOut: '#outOfStock', from: `${AMAZON} .a-price-range` },
+    { name: 'amazon', price: `${AMAZON} .a-price:not(.a-text-price)`, noOffer: `#outOfStock, ${AMAZON_NO_OFFER}`, from: `${AMAZON} .a-price-range` },
     // skisport.be, aktivwinter.be and their sister shops.
     { name: 'aktivcdn', price: '.pdp-price .pdp-price-now', buyable: '.pdp-form .pdp-size-input:not([disabled])' },
     { name: 'shopware', price: '.product-detail-buy .product-detail-price', soldOut: '.product-detail-buy .delivery-soldout' },
@@ -240,7 +243,9 @@
   const bare = (value) => !/\p{L}/u.test(value.replace(/\b(EUR|GBP|USD|PLN|CZK|CHF|SEK|DKK|NOK|HUF|RON|BGN)\b|zł|Kč/gi, ''));
 
   function platformPrice(doc) {
-    for (const { name, price, attribute, soldOut, from, buyable } of PLATFORMS) {
+    for (const { name, price, attribute, soldOut, noOffer, from, buyable } of PLATFORMS) {
+      // These pages show no price at all.
+      if (noOffer && doc.querySelector(noOffer)) return { status: 'soldout', source: name };
       const elements = [...doc.querySelectorAll(price)];
       if (!elements.length) continue;
       if (soldOut && doc.querySelector(soldOut)) return { status: 'soldout', source: name };
