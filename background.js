@@ -47,14 +47,16 @@ async function rulesFor(token, tables, fresh) {
 const freshSince = (every) => new Date(Date.now() - every * 3600000 * (5 / 6));
 
 /** What is left, for the popup. Counted in Notion now and then; every check in between lowers it. */
-async function countLeft(token, tables, since, updatedAt, due, fresh) {
+async function countLeft(token, tables, every, since, updatedAt, due, fresh) {
   const { left } = await chrome.storage.local.get('left');
   let count = 0;
   if (due.length || Object.keys(await skipped()).length) {
     if (!fresh && left?.count && Date.now() - left.at < COUNT_MINUTES * 60000) return;
     count = await countDue(token, tables.offers.id, since, updatedAt);
   }
-  if (await signedIn(token)) await chrome.storage.local.set({ left: { count, at: Date.now() } });
+  // Unless how often to check changed meanwhile.
+  const now = await settings();
+  if (now.token === token && now.every === every) await chrome.storage.local.set({ left: { count, at: Date.now() } });
 }
 
 async function showProblem(problem) {
@@ -95,7 +97,7 @@ function run(byHand, first = false) {
       const batch = pick(due);
       if (due.length && !batch.length) return { checked: 0, more: true, rest: Math.min(...Object.values(visits)) + REST_SECONDS * 1000 - Date.now() };
       await chrome.storage.session.set({ visits: { ...visits, ...Object.fromEntries(batch.map(({ url }) => [hostKey(url), Date.now()])) } });
-      await countLeft(token, tables, since, updated, due, first);
+      await countLeft(token, tables, every, since, updated, due, first);
       if (batch.length) {
         const rules = await rulesFor(token, tables, first);
         let stopped = false;

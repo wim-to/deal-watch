@@ -165,3 +165,25 @@ test('42.5 counts as 42 2/3 where a shop has no thirds', () => {
   assert.equal(read(page('41', '42.5'), '42 2/3').status, 'ok');
   assert.equal(read(page('41 1/3', '42.5'), '42 2/3').status, 'soldout');
 });
+
+test('a colour in the variant name counts as a colour', () => {
+  const variant = (name, stock, id) => ({ '@type': 'Product', name, offers: offer(90, { availability: stock, url: `/x?variant=${id}` }) });
+  const page = [variant('X - 42 / Black', 'OutOfStock', 1), variant('X - 42 / Blue', 'InStock', 2)];
+  const url = 'https://shop.be/x?variant=1';
+  assert.equal(choose(jsonLdOffers([JSON.stringify({ '@type': 'ProductGroup', hasVariant: page })], url), ['42'], url).status, 'soldout');
+});
+
+test('two sizes in a name are not one size', () => {
+  for (const name of ['Pant - 32 / 34', 'Sock - 42-44']) assert.equal(sizeFromName(name), null, name);
+  assert.equal(sizeFromName('X Ultra 360-42'), '42');
+  assert.equal(read({ '@type': 'Product', offers: offer(90, { availability: 'Not in stock' }) }).status, 'soldout');
+  assert.equal(read({ '@type': 'ProductGroup', hasVariant: ['42', '43.5'].map((size) => ({ '@type': 'Product', size, offers: offer(90) })) }, '43 1/3').status, 'ok');
+});
+
+test('data without a price does not hide the shop\'s own', () => {
+  const page = [{ '@type': 'Product', name: 'X', url: URL_, aggregateRating: {} }, { '@type': 'Product', name: 'X', offers: offer(70) }];
+  assert.partialDeepStrictEqual(read(page), { status: 'ok', price: 70 });
+  // Another product's price is not this one's.
+  page[1].name = 'Y';
+  assert.equal(read(page).status, 'ambiguous');
+});

@@ -99,17 +99,20 @@
   const parseSizes = (text) =>
     distinct(String(text ?? '').split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
 
-  /** "X Ultra 360 - 42 / Black", as Shopify names its variants: the name and the size. */
+  /** "X Ultra 360 - 42 / Black", as Shopify names its variants: the name, the size and the rest. */
   function variantName(name) {
     const m = String(name ?? '').slice(-300).match(/^(.*) [-–] ([^–]+? \/ [^–]+)$/);
-    const sizes = m ? distinct(m[2].split(' / ').map(normalizeSize).filter(Boolean)) : [];
-    return sizes.length === 1 ? { name: m[1], size: sizes[0] } : null;
+    const parts = m ? m[2].split(' / ') : [];
+    const sizes = distinct(parts.map(normalizeSize).filter(Boolean));
+    return sizes.length === 1 ? { name: m[1], size: sizes[0], color: parts.filter((part) => !normalizeSize(part)).join(' / ') } : null;
   }
 
   /** A size at the end of a variant's name: "X Ultra 360 - 42 2/3" or "…, EU 42". */
   function sizeFromName(name) {
     const variant = variantName(name);
     if (variant) return variant.size;
+    // "32 / 34" is a waist and a length, "42-44" a range: neither is one size.
+    if (/(?<!\d)\d{2}\s*[-–/]\s*\d{2}\s*$/.test(String(name ?? '').slice(-100))) return null;
     const m = String(name ?? '').slice(-100).match(/(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*(\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?)\s*$/i);
     return m ? normalizeSize(m[1]) : null;
   }
@@ -122,7 +125,7 @@
 
   function availability(value) {
     const s = String(text(value) ?? value?.['@id'] ?? '').replace(/[\s_-]+/g, '');
-    if (/OutOfStock|SoldOut|Discontinued|InStoreOnly|^oos$|^(not|un)available$/i.test(s)) return false;
+    if (/OutOfStock|NotInStock|SoldOut|Discontinued|InStoreOnly|^oos$|^(not|un)available$/i.test(s)) return false;
     if (/InStock|LimitedAvailability|OnlineOnly|PreOrder|PreSale|BackOrder|MadeToOrder/i.test(s)) return true;
     return null;
   }
@@ -161,7 +164,7 @@
       const base = {
         sizes: [sizesOf(offer), sizesOf(offer.itemOffered), sizesOf(product)].find((sizes) => sizes.length) ?? [],
         url: String(offer.url ?? product.url ?? inheritedUrl ?? '').replace(/&amp;/g, '&') || null,
-        color: String(text(list(offer.color ?? product.color)[0]) ?? '').trim() || null,
+        color: String(text(list(offer.color ?? product.color)[0]) ?? variantName(offer.name ?? product.name)?.color ?? '').trim() || null,
         available: availability(offer.availability),
       };
       if (isType(offer, /AggregateOffer/)) {
@@ -210,12 +213,15 @@
       }
     }
     let chosen = products;
+    let named = [];
     if (products.length > 1 && pageUrl) {
       const own = products.filter((product) => samePage(product.url ?? product['@id'] ?? list(product.offers)[0]?.url, pageUrl, false));
-      if (own.length) chosen = own;
+      if (own.some((product) => offersOf(product).length)) chosen = own;
+      // A review app describes this product without its price, next to the shop's own data.
+      else named = own.map(familyName);
     }
     const sold = chosen.filter((product) => offersOf(product).length);
-    const isTitled = (product) => plainName(heading) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading));
+    const isTitled = (product) => familyName(product) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading) || named.includes(familyName(product)));
     const titled = sold.filter(isTitled);
     if (distinct(sold.map(familyName)).length > 1 || (!titled.length && sold.length && chosen.some(isTitled))) {
       if (!titled.length) return sold.flatMap((product) => offersOf(product)).map((offer) => ({ ...offer, foreign: true }));
@@ -245,8 +251,8 @@
     let pool = offers;
     let sizeSeen = false;
     const sizesOfOffer = (offer) => offer.sizes ?? [];
-    // Some shops round 42 2/3 to 42.5.
-    if (!offers.some((offer) => sizesOfOffer(offer).some((size) => size.includes('/')))) wanted = distinct(wanted.flatMap((size) => (size.endsWith(' 2/3') ? [size, size.replace(' 2/3', '.5')] : [size])));
+    // Some shops round 42 2/3 to 42.5, and 43 1/3 to 43.5.
+    if (!offers.some((offer) => sizesOfOffer(offer).some((size) => size.includes('/')))) wanted = distinct(wanted.flatMap((size) => (/ [12]\/3$/.test(size) ? [size, size.replace(/ [12]\/3$/, '.5')] : [size])));
     if (wanted.length && offers.some((offer) => sizesOfOffer(offer).length)) {
       const matching = offers.filter((offer) => sizesOfOffer(offer).some((size) => wanted.includes(size)));
       const unknown = offers.filter((offer) => !sizesOfOffer(offer).length);
