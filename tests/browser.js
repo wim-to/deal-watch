@@ -76,7 +76,9 @@ function notion(req, body) {
   const table = req.url.match(/^\/v1\/data_sources\/(\w+)\/query$/)?.[1];
   if (table) {
     const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
-    const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : [];
+    const recent = JSON.stringify(body.filter ?? '').includes('"before"');
+    const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id] } }));
+    const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : recent ? [] : current;
     return json({ results: rows, has_more: false });
   }
   const id = req.url.match(/^\/v1\/pages\/(.+)$/)?.[1];
@@ -129,6 +131,16 @@ try {
   await page.waitForSelector('#main:not([hidden])');
   await shoot('empty');
 
+  await worker.evaluate(() => {
+    globalThis.seen = [];
+    globalThis.groups = 0;
+    chrome.tabGroups.onCreated.addListener(() => groups++);
+    chrome.tabs.onUpdated.addListener(async (id, change, tab) => {
+      if (change.status !== 'loading' || !tab.url?.includes('.test')) return;
+      const group = tab.groupId === -1 ? null : await chrome.tabGroups.get(tab.groupId);
+      seen.push([tab.url, tab.active, group?.title, group?.collapsed]);
+    });
+  });
   for (let i = 0; i < 8 && Object.keys(saved).length < offers.length; i++) {
     await page.click('#check');
     await page.waitForSelector('#check:not([disabled])', { timeout: 120000 });
@@ -138,6 +150,7 @@ try {
   await page.click('#check');
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
 
+  assert.match(await page.textContent('#last'), new RegExp(`^${offers.length} of ${offers.length} offers checked`));
   const found = Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, [p.Controle.select.name, p.Artikelprijs?.number ?? null]]));
   assert.deepEqual(found, {
     'simple.test': ['OK', 59.95],
@@ -168,6 +181,9 @@ try {
   assert.equal(new Set(history.map((entry) => entry.url)).size, offers.length, 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
+  const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));
+  assert.ok(seen.length && seen.every(([, active, title, collapsed]) => !active && title === 'Deal Watch' && collapsed), JSON.stringify(seen));
+  console.log(`${seen.length} pages were read in a collapsed group; the group was made ${groups} times.`);
   assert.equal(context.pages().filter((p) => p.url().includes('.test')).length, 0, 'a shop tab stayed open');
 
   await page.click('#sign-out');

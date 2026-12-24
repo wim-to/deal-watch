@@ -88,13 +88,16 @@ function historyRow(entry) {
 }
 
 async function render() {
-  const state = await chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null });
+  const state = await chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null, progress: null });
   $('setup').hidden = Boolean(state.token);
   $('main').hidden = !state.token;
   showProblem(state.problem);
   if (!state.token) return;
   $('enabled').checked = state.enabled;
-  $('last').textContent = state.lastCheck ? t('lastCheck', ago(state.lastCheck)) : t('neverChecked');
+  const { progress, lastCheck } = state;
+  if (!lastCheck) $('last').textContent = t('neverChecked');
+  else if (!progress) $('last').textContent = t('lastCheck', ago(lastCheck));
+  else $('last').textContent = `${t('progress', [String(progress.done), String(progress.total)])} · ${ago(lastCheck)}`;
   $('open').hidden = !state.tables.offers.url;
   if (state.tables.offers.url) $('open').href = state.tables.offers.url;
   $('history').replaceChildren(...state.history.map(historyRow));
@@ -129,7 +132,7 @@ $('check').addEventListener('click', async () => {
   $('check').disabled = false;
   if (answer.failed) $('status').textContent = '';
   else if (answer.busy) $('status').textContent = t('alreadyChecking');
-  else $('status').textContent = answer.checked ? t('checkedCount', String(answer.checked)) : t('nothingDue');
+  else $('status').textContent = answer.checked ? '' : t('nothingDue');
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {

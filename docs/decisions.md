@@ -22,7 +22,7 @@ Several different prices, a "from" price, another currency, or a price under hal
 
 ## Download first, tab second
 
-A download is light and invisible. A tab runs the shop's scripts and passes as the normal visit it is, but shows for a few seconds. Robot checks are reported, not solved.
+A download is light and invisible. A tab runs the shop's scripts and passes as the normal visit it is, but shows for a few seconds. Chrome has no invisible tabs for extensions, so they go in a collapsed tab group. Rejected: a minimized window. Robot checks are reported, not solved.
 
 ## Access to all https sites
 

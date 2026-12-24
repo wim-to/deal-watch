@@ -1,7 +1,7 @@
 // Every minute: ask Notion which offers are due, read a few of those pages, write back what
 // was found. Notion holds all the state, so a closed browser only means a pause.
 import { checkPage, closeLeftoverTabs } from './lib/check.js';
-import { dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
+import { countOffers, dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
 import { decide, pickBatch, toProperties } from './lib/update.js';
 
 const ALARM = 'check';
@@ -12,6 +12,7 @@ const PARALLEL = 4;
 /** Under 24 hours, so an offer doesn't slip to a later time every day. */
 const RECHECK_HOURS = 20;
 const RULES_MINUTES = 10;
+const COUNT_MINUTES = 10;
 const HISTORY = 30;
 
 const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null });
@@ -30,6 +31,15 @@ async function rulesFor(token, tables, fresh) {
   const read = { ...(await readRules(token, tables)), at: Date.now() };
   await chrome.storage.session.set({ rules: read });
   return read;
+}
+
+/** For the popup. Counted in Notion now and then, and by adding up in between. */
+async function countProgress(token, tables, checked, fresh) {
+  const { progress } = await chrome.storage.local.get('progress');
+  if (!fresh && progress && Date.now() - progress.at < COUNT_MINUTES * 60000) {
+    return { ...progress, done: Math.min(progress.total, progress.done + checked) };
+  }
+  return { ...(await countOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000))), at: Date.now() };
 }
 
 async function showProblem(problem) {
@@ -77,7 +87,10 @@ function run(byHand) {
         if (failed) throw failed.reason;
         if (stopped) return { checked };
       }
-      await chrome.storage.local.set({ lastCheck: Date.now() });
+      const progress = await countProgress(token, tables, checked, byHand);
+      // Signed out meanwhile: leave nothing behind.
+      if ((await settings()).token !== token) return { checked };
+      await chrome.storage.local.set({ lastCheck: Date.now(), progress });
       await showProblem(null);
       return { checked };
     } catch (error) {

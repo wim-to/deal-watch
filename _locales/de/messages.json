@@ -47,9 +47,6 @@
   "alreadyChecking": {
     "message": "Es läuft bereits eine Prüfung."
   },
-  "checkedCount": {
-    "message": "Geprüfte Angebote: $1"
-  },
   "nothingDue": {
     "message": "Alles ist aktuell."
   },
@@ -82,5 +79,8 @@
   },
   "problemOther": {
     "message": "Etwas ist schiefgelaufen: $1"
+  },
+  "progress": {
+    "message": "$1 von $2 Angeboten geprüft"
   }
 }

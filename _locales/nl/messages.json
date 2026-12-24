@@ -47,9 +47,6 @@
   "alreadyChecking": {
     "message": "Er loopt al een controle."
   },
-  "checkedCount": {
-    "message": "Aanbiedingen gecontroleerd: $1"
-  },
   "nothingDue": {
     "message": "Alles is bijgewerkt."
   },
@@ -82,5 +79,8 @@
   },
   "problemOther": {
     "message": "Er ging iets mis: $1"
+  },
+  "progress": {
+    "message": "$1 van $2 aanbiedingen gecontroleerd"
   }
 }

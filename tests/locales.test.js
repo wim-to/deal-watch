@@ -13,7 +13,8 @@ test('every language has every string and the same placeholders', () => {
     for (const key of keys) {
       const text = messages[locale][key].message;
       assert.ok(text.trim(), `${locale}: ${key}`);
-      assert.equal(text.includes('$1'), messages.en[key].message.includes('$1'), `${locale}: ${key}`);
+      const placeholders = (s) => (s.match(/\$\d/g) || []).sort();
+      assert.deepEqual(placeholders(text), placeholders(messages.en[key].message), `${locale}: ${key}`);
     }
     assert.ok(messages[locale].extensionDescription.message.length <= 132, locale);
   }

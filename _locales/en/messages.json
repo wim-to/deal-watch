@@ -47,9 +47,6 @@
   "alreadyChecking": {
     "message": "A check is already running."
   },
-  "checkedCount": {
-    "message": "Offers checked: $1"
-  },
   "nothingDue": {
     "message": "Everything is up to date."
   },
@@ -82,5 +79,8 @@
   },
   "problemOther": {
     "message": "Something went wrong: $1"
+  },
+  "progress": {
+    "message": "$1 of $2 offers checked"
   }
 }

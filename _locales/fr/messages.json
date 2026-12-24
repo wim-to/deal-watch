@@ -47,9 +47,6 @@
   "alreadyChecking": {
     "message": "Une vérification est déjà en cours."
   },
-  "checkedCount": {
-    "message": "Offres vérifiées : $1"
-  },
   "nothingDue": {
     "message": "Tout est à jour."
   },
@@ -82,5 +79,8 @@
   },
   "problemOther": {
     "message": "Un problème est survenu : $1"
+  },
+  "progress": {
+    "message": "$1 offres vérifiées sur $2"
   }
 }

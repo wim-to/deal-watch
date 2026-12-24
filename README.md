@@ -18,7 +18,7 @@ A Chrome extension that rereads the prices of the offers in a Notion database an
 - It never guesses. Several prices, another currency or an unlikely jump are left for the agent to look at.
 - The popup shows the last checks, pauses checking and starts a round by hand, in English, Dutch, French, German, Spanish and Italian.
 
-It works while Chrome is open. Some shops only show their price in a real page; for those a tab opens in the background and closes by itself.
+It works while Chrome is open. Some shops only show their price in a real page; for those a tab opens in a collapsed tab group and closes by itself.
 
 ## Development
 
