@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Controleert de prijzen van de aanbiedingen in je Notion-database en noteert wijzigingen."
+  },
+  "tokenLabel": {
+    "message": "Notion-toegangstoken"
+  },
+  "tokenHelp": {
+    "message": "Geef het token toegang tot de databases Deals en Shops. Het blijft in deze browser."
+  },
+  "createToken": {
+    "message": "Token maken"
+  },
+  "connect": {
+    "message": "Verbind met Notion"
+  },
+  "autoCheck": {
+    "message": "Prijzen automatisch controleren"
+  },
+  "lastCheck": {
+    "message": "Laatste ronde: $1"
+  },
+  "neverChecked": {
+    "message": "Begint binnen een minuut"
+  },
+  "recent": {
+    "message": "Recente controles"
+  },
+  "empty": {
+    "message": "Nog geen aanbiedingen gecontroleerd."
+  },
+  "signOut": {
+    "message": "Uitloggen"
+  },
+  "openNotion": {
+    "message": "Notion openen"
+  },
+  "checkNow": {
+    "message": "Nu controleren"
+  },
+  "checking": {
+    "message": "Enkele aanbiedingen controleren…"
+  },
+  "alreadyChecking": {
+    "message": "Er loopt al een controle."
+  },
+  "checkedCount": {
+    "message": "Aanbiedingen gecontroleerd: $1"
+  },
+  "nothingDue": {
+    "message": "Alles is bijgewerkt."
+  },
+  "statusSoldOut": {
+    "message": "Uitverkocht"
+  },
+  "statusSelector": {
+    "message": "Selector nodig"
+  },
+  "statusReview": {
+    "message": "Te controleren"
+  },
+  "statusBlocked": {
+    "message": "Geblokkeerd"
+  },
+  "statusGone": {
+    "message": "Pagina weg"
+  },
+  "problemToken": {
+    "message": "Notion aanvaardt dit token niet. Log zo nodig uit en vul een nieuw in."
+  },
+  "problemOffline": {
+    "message": "Notion is niet bereikbaar. Controleer je verbinding."
+  },
+  "problemBusy": {
+    "message": "Notion is druk bezet. De volgende ronde probeert het opnieuw."
+  },
+  "problemMissing": {
+    "message": "Niet gevonden in Notion: $1. Geef het token toegang en kijk na of de velden nog bestaan."
+  },
+  "problemOther": {
+    "message": "Er ging iets mis: $1"
+  }
+}

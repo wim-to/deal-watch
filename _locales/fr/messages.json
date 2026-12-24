@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Vérifie les prix des offres de votre base Notion et y note les changements."
+  },
+  "tokenLabel": {
+    "message": "Jeton d’accès Notion"
+  },
+  "tokenHelp": {
+    "message": "Donnez au jeton l’accès aux bases Deals et Shops. Il reste dans ce navigateur."
+  },
+  "createToken": {
+    "message": "Créer un jeton"
+  },
+  "connect": {
+    "message": "Connexion à Notion"
+  },
+  "autoCheck": {
+    "message": "Vérifier les prix automatiquement"
+  },
+  "lastCheck": {
+    "message": "Dernier passage : $1"
+  },
+  "neverChecked": {
+    "message": "Démarre d’ici une minute"
+  },
+  "recent": {
+    "message": "Vérifications récentes"
+  },
+  "empty": {
+    "message": "Aucune offre vérifiée pour l’instant."
+  },
+  "signOut": {
+    "message": "Se déconnecter"
+  },
+  "openNotion": {
+    "message": "Ouvrir Notion"
+  },
+  "checkNow": {
+    "message": "Vérifier"
+  },
+  "checking": {
+    "message": "Vérification de quelques offres…"
+  },
+  "alreadyChecking": {
+    "message": "Une vérification est déjà en cours."
+  },
+  "checkedCount": {
+    "message": "Offres vérifiées : $1"
+  },
+  "nothingDue": {
+    "message": "Tout est à jour."
+  },
+  "statusSoldOut": {
+    "message": "Épuisé"
+  },
+  "statusSelector": {
+    "message": "Sélecteur requis"
+  },
+  "statusReview": {
+    "message": "À vérifier"
+  },
+  "statusBlocked": {
+    "message": "Bloqué"
+  },
+  "statusGone": {
+    "message": "Page disparue"
+  },
+  "problemToken": {
+    "message": "Notion refuse ce jeton. Déconnectez-vous si nécessaire et saisissez-en un nouveau."
+  },
+  "problemOffline": {
+    "message": "Notion est injoignable. Vérifiez votre connexion."
+  },
+  "problemBusy": {
+    "message": "Notion est surchargé. Le prochain passage réessaiera."
+  },
+  "problemMissing": {
+    "message": "Introuvable dans Notion : $1. Donnez l’accès au jeton et vérifiez que les champs existent encore."
+  },
+  "problemOther": {
+    "message": "Un problème est survenu : $1"
+  }
+}

@@ -1,0 +1,157 @@
+// The whole extension in a real Chromium, against a stand-in for Notion and a few shops on this
+// machine. Needs Playwright and openssl; not part of `npm test`. Pass a folder to keep screenshots.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import https from 'node:https';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'deal-watch-'));
+const shots = process.argv[2];
+
+// --- Shops ---
+const ld = (data) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+const simple = (price, stock = 'InStock') => ld({ '@type': 'Product', offers: { price, priceCurrency: 'EUR', availability: stock } });
+const shoe = (sizes) => ld({ '@type': 'ProductGroup', hasVariant: sizes.map(([size, price, stock]) => ({ '@type': 'Product', size, offers: { price, priceCurrency: 'EUR', availability: stock } })) });
+const SHOPS = {
+  'simple.test': () => simple('59.95'),
+  'drop.test': () => simple(80),
+  'size.test': () => shoe([['41', 90, 'InStock'], ['42', 110, 'OutOfStock'], ['42 2/3', 105, 'InStock']]),
+  'soldout.test': () => simple(80, 'OutOfStock'),
+  'selector.test': () => '<s class="old">€ 120,00</s> <b class="now">€ 99,95</b>',
+  'unknown.test': () => '<s>€ 120,00</s> <b>€ 99,95</b>',
+  'script.test': () => `<div id="p"></div><script>setTimeout(() => { p.innerHTML = '<b class="now">49,99 €</b>' }, 800)</script>`,
+  'wall.test': (req) => (/navigate/.test(req.headers['sec-fetch-mode']) ? simple(70) : { code: 403, body: 'no' }),
+  'captcha.test': () => ({ code: 403, body: '<title>Just a moment...</title>' }),
+  'gone.test': () => ({ code: 404, body: 'gone' }),
+  'pounds.test': () => ld({ '@type': 'Product', offers: { price: 85, priceCurrency: 'GBP' } }),
+  'misread.test': () => simple(5.99),
+};
+
+// --- Notion ---
+const text = (s) => [{ plain_text: s }];
+const offers = Object.keys(SHOPS).map((host) => ({
+  id: host,
+  properties: {
+    Aanbieding: { title: text(`Salomon X Ultra 360 GTX, ${host}`) },
+    Product: { relation: [{ id: host === 'size.test' ? 'shoe' : 'bag' }] },
+    Link: { url: `https://www.${host}/p/1` },
+    Prijs: { number: 100 },
+    Artikelprijs: { number: host === 'drop.test' ? 100 : null },
+    'Vorige artikelprijs': {}, 'Prijs gewijzigd op': {}, 'Laatst gecontroleerd': { date: null },
+    Controle: { select: null }, Controledetail: {},
+  },
+}));
+const product = (id, sizes) => ({ id, properties: { Maten: { rich_text: text(sizes) } } });
+const shop = (host, price) => ({ id: host, properties: { Domein: { title: text(host) }, Prijsselector: { rich_text: text(price) }, 'Uitverkocht-selector': { rich_text: [] } } });
+const tables = {
+  offers: ['Aanbiedingen', offers],
+  products: ['Producten', [product('shoe', '42, 42 2/3'), product('bag', '')]],
+  shops: ['Shops', [shop('selector.test', '.now'), shop('script.test', '.now')]],
+};
+const saved = {};
+
+function notion(req, body) {
+  if (req.headers.authorization !== 'Bearer good') return { code: 401, body: JSON.stringify({ message: 'API token is invalid.' }) };
+  const json = (data) => ({ type: 'application/json', body: JSON.stringify(data) });
+  if (req.url === '/v1/search') {
+    return json({ results: Object.entries(tables).map(([id, [title, rows]]) => ({ id, title: text(title), url: 'https://www.notion.so/x', properties: rows[0].properties })), has_more: false });
+  }
+  const table = req.url.match(/^\/v1\/data_sources\/(\w+)\/query$/)?.[1];
+  if (table) {
+    const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
+    const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : [];
+    return json({ results: rows, has_more: false });
+  }
+  const id = req.url.match(/^\/v1\/pages\/(.+)$/)?.[1];
+  assert.equal(req.method, 'PATCH');
+  assert.ok(!saved[id], `${id} written twice`);
+  saved[id] = body.properties;
+  return json({});
+}
+
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test', '-keyout', `${work}/key.pem`, '-out', `${work}/cert.pem`], { stdio: 'ignore' });
+const server = https.createServer({ key: fs.readFileSync(`${work}/key.pem`), cert: fs.readFileSync(`${work}/cert.pem`) }, async (req, res) => {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  const host = req.headers.host.replace(/^www\./, '');
+  const answer = host === 'api.notion.com' ? notion(req, raw && JSON.parse(raw)) : req.url === '/p/1' && SHOPS[host]?.(req);
+  const { code = 200, type = 'text/html; charset=utf-8', body } = typeof answer === 'string' ? { body: `<!DOCTYPE html><title>Product</title>${answer}` } : answer || { code: 404, body: '' };
+  res.writeHead(code, { 'Content-Type': type }).end(body);
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+const context = await chromium.launchPersistentContext(`${work}/profile`, {
+  channel: 'chromium',
+  locale: 'en-US',
+  deviceScaleFactor: 2,
+  viewport: { width: 360, height: 600 },
+  args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, `--host-resolver-rules=MAP * 127.0.0.1:${server.address().port}`, '--ignore-certificate-errors', '--no-proxy-server'],
+});
+try {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const page = await context.newPage();
+  page.on('pageerror', (error) => { throw error; });
+  const shoot = async (name) => {
+    if (!shots) return;
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({ path: path.join(shots, `${name}-${colorScheme}.png`), fullPage: true });
+    }
+  };
+  await page.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
+  await page.waitForSelector('#setup:not([hidden])');
+  await shoot('setup');
+
+  await page.fill('#token', 'bad');
+  await page.click('#connect');
+  await page.waitForSelector('#error:not([hidden])');
+  await shoot('bad-token');
+
+  await page.fill('#token', 'good');
+  await page.click('#connect');
+  await page.waitForSelector('#main:not([hidden])');
+  await shoot('empty');
+
+  for (let i = 0; i < 8 && Object.keys(saved).length < offers.length; i++) {
+    await page.click('#check');
+    await page.waitForSelector('#check:not([disabled])', { timeout: 120000 });
+    assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
+  }
+  await shoot('checked');
+  await page.click('#check');
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
+
+  const found = Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, [p.Controle.select.name, p.Artikelprijs?.number ?? null]]));
+  assert.deepEqual(found, {
+    'simple.test': ['OK', 59.95],
+    'drop.test': ['OK', 80],
+    'size.test': ['OK', 105],
+    'soldout.test': ['Uitverkocht', null],
+    'selector.test': ['OK', 99.95],
+    'unknown.test': ['Selector nodig', null],
+    'script.test': ['Te controleren', null], // 49,99 is under half of the known 100
+    'wall.test': ['OK', 70],
+    'captcha.test': ['Geblokkeerd', null],
+    'gone.test': ['Pagina weg', null],
+    'pounds.test': ['Te controleren', null],
+    'misread.test': ['Te controleren', null],
+  });
+  assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
+  assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
+  assert.equal(context.pages().filter((p) => p.url().includes('.test')).length, 0, 'a shop tab stayed open');
+
+  await page.click('#sign-out');
+  await page.waitForSelector('#setup:not([hidden])');
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get()), { problem: null });
+  assert.deepEqual(await worker.evaluate(() => chrome.alarms.getAll()), []);
+  console.log(`All ${offers.length} offers came back as expected.`);
+} finally {
+  await context.close();
+  server.close();
+  fs.rmSync(work, { recursive: true, force: true });
+}

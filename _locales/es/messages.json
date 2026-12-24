@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Comprueba los precios de las ofertas de tu base de Notion y anota los cambios."
+  },
+  "tokenLabel": {
+    "message": "Token de acceso de Notion"
+  },
+  "tokenHelp": {
+    "message": "Da al token acceso a las bases Deals y Shops. Se queda en este navegador."
+  },
+  "createToken": {
+    "message": "Crear token"
+  },
+  "connect": {
+    "message": "Conéctate a Notion"
+  },
+  "autoCheck": {
+    "message": "Comprobar precios automáticamente"
+  },
+  "lastCheck": {
+    "message": "Última ronda: $1"
+  },
+  "neverChecked": {
+    "message": "Empieza en menos de un minuto"
+  },
+  "recent": {
+    "message": "Comprobaciones recientes"
+  },
+  "empty": {
+    "message": "Aún no se ha comprobado ninguna oferta."
+  },
+  "signOut": {
+    "message": "Cerrar sesión"
+  },
+  "openNotion": {
+    "message": "Abrir Notion"
+  },
+  "checkNow": {
+    "message": "Comprobar"
+  },
+  "checking": {
+    "message": "Comprobando algunas ofertas…"
+  },
+  "alreadyChecking": {
+    "message": "Ya hay una comprobación en curso."
+  },
+  "checkedCount": {
+    "message": "Ofertas comprobadas: $1"
+  },
+  "nothingDue": {
+    "message": "Todo está al día."
+  },
+  "statusSoldOut": {
+    "message": "Agotado"
+  },
+  "statusSelector": {
+    "message": "Falta selector"
+  },
+  "statusReview": {
+    "message": "Por revisar"
+  },
+  "statusBlocked": {
+    "message": "Bloqueado"
+  },
+  "statusGone": {
+    "message": "Página eliminada"
+  },
+  "problemToken": {
+    "message": "Notion no acepta este token. Cierra sesión si hace falta e introduce uno nuevo."
+  },
+  "problemOffline": {
+    "message": "No se puede acceder a Notion. Comprueba tu conexión."
+  },
+  "problemBusy": {
+    "message": "Notion está saturado. La próxima ronda lo intentará de nuevo."
+  },
+  "problemMissing": {
+    "message": "No encontrado en Notion: $1. Da acceso al token y comprueba que los campos aún existan."
+  },
+  "problemOther": {
+    "message": "Algo salió mal: $1"
+  }
+}

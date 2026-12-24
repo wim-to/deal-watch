@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Checks the prices of the offers in your Notion database and writes changes back."
+  },
+  "tokenLabel": {
+    "message": "Notion access token"
+  },
+  "tokenHelp": {
+    "message": "Give the token access to the Deals and Shops databases. It stays in this browser."
+  },
+  "createToken": {
+    "message": "Create token"
+  },
+  "connect": {
+    "message": "Connect to Notion"
+  },
+  "autoCheck": {
+    "message": "Check prices automatically"
+  },
+  "lastCheck": {
+    "message": "Last run: $1"
+  },
+  "neverChecked": {
+    "message": "Starts within a minute"
+  },
+  "recent": {
+    "message": "Recent checks"
+  },
+  "empty": {
+    "message": "No offers checked yet."
+  },
+  "signOut": {
+    "message": "Sign out"
+  },
+  "openNotion": {
+    "message": "Open Notion"
+  },
+  "checkNow": {
+    "message": "Check now"
+  },
+  "checking": {
+    "message": "Checking a few offers…"
+  },
+  "alreadyChecking": {
+    "message": "A check is already running."
+  },
+  "checkedCount": {
+    "message": "Offers checked: $1"
+  },
+  "nothingDue": {
+    "message": "Everything is up to date."
+  },
+  "statusSoldOut": {
+    "message": "Sold out"
+  },
+  "statusSelector": {
+    "message": "Selector needed"
+  },
+  "statusReview": {
+    "message": "To review"
+  },
+  "statusBlocked": {
+    "message": "Blocked"
+  },
+  "statusGone": {
+    "message": "Page gone"
+  },
+  "problemToken": {
+    "message": "Notion doesn’t accept this token. Sign out if needed and enter a new one."
+  },
+  "problemOffline": {
+    "message": "Notion can’t be reached. Check your connection."
+  },
+  "problemBusy": {
+    "message": "Notion is busy. The next run tries again."
+  },
+  "problemMissing": {
+    "message": "Not found in Notion: $1. Give the token access to them and check that their fields still exist."
+  },
+  "problemOther": {
+    "message": "Something went wrong: $1"
+  }
+}
