@@ -41,6 +41,7 @@ test('other currencies are not written as euros', () => {
 test('notes on stock and size', () => {
   assert.equal(decide({ ...offer, status: STATUS.soldOut }, ok(100, { sizeSeen: true }), true).detail, 'Weer op voorraad.');
   assert.equal(decide(offer, ok(100), true).detail, 'Maat niet gecontroleerd.');
+  assert.equal(decide(offer, ok(100, { color: 'Black' }), false).detail, 'Goedkoopste kleur: Black.');
 });
 
 test('every other result has a status and leaves the price alone', () => {

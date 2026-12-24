@@ -1,7 +1,7 @@
 // Every minute: ask Notion which offers are due, read a few of those pages, write back what
 // was found. Notion holds all the state, so a closed browser only means a pause.
 import { checkPage, closeLeftoverTabs } from './lib/check.js';
-import { dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
+import { countOffers, dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
 import { decide, pickBatch, toProperties } from './lib/update.js';
 
 const ALARM = 'check';
@@ -12,9 +12,10 @@ const PARALLEL = 4;
 /** Under 24 hours, so an offer doesn't slip to a later time every day. */
 const RECHECK_HOURS = 20;
 const RULES_MINUTES = 10;
+const COUNT_MINUTES = 10;
 const HISTORY = 30;
 
-const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null });
+const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null, updatedAt: 0 });
 
 async function schedule() {
   const { token, enabled } = await settings();
@@ -32,6 +33,15 @@ async function rulesFor(token, tables, fresh) {
   return read;
 }
 
+/** For the popup. Counted in Notion now and then, and by adding up in between. */
+async function countProgress(token, tables, checked, fresh) {
+  const { progress } = await chrome.storage.local.get('progress');
+  if (!fresh && progress && Date.now() - progress.at < COUNT_MINUTES * 60000) {
+    return { ...progress, done: Math.min(progress.total, progress.done + checked) };
+  }
+  return { ...(await countOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000))), at: Date.now() };
+}
+
 async function showProblem(problem) {
   await chrome.storage.local.set({ problem });
   await chrome.action.setBadgeText({ text: problem ? '!' : '' });
@@ -42,12 +52,12 @@ async function showProblem(problem) {
 function run(byHand) {
   return navigator.locks.request('run', { ifAvailable: true }, async (lock) => {
     if (!lock) return { checked: 0, busy: true };
-    const { token, tables, enabled } = await settings();
+    const { token, tables, enabled, updatedAt } = await settings();
     if (!token || (!enabled && !byHand)) return { checked: 0 };
     let checked = 0;
     try {
       await closeLeftoverTabs();
-      const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000));
+      const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000), new Date(updatedAt));
       const batch = pickBatch(due, BATCH, hostKey);
       if (batch.length) {
         const rules = await rulesFor(token, tables, byHand);
@@ -77,7 +87,10 @@ function run(byHand) {
         if (failed) throw failed.reason;
         if (stopped) return { checked };
       }
-      await chrome.storage.local.set({ lastCheck: Date.now() });
+      const progress = await countProgress(token, tables, checked, byHand);
+      // Signed out meanwhile: leave nothing behind.
+      if ((await settings()).token !== token) return { checked };
+      await chrome.storage.local.set({ lastCheck: Date.now(), progress });
       await showProblem(null);
       return { checked };
     } catch (error) {
@@ -138,7 +151,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) return run(false);
 });
-chrome.runtime.onInstalled.addListener(schedule);
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // A new version may read shops the old one couldn't.
+  if (reason === 'update' && (await settings()).token) await chrome.storage.local.set({ updatedAt: Date.now() });
+  await schedule();
+});
 chrome.runtime.onStartup.addListener(schedule);
 // The Notion key is for the extension's own pages, never for scripts in a shop's page.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
