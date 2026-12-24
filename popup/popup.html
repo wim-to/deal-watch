@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="popup.css" />
+    <title data-i18n="extensionName">Deal Watch</title>
+  </head>
+  <body>
+    <header class="header">
+      <img class="header-icon" src="../icons/icon48.png" alt="" width="24" height="24" />
+      <h1 class="title" data-i18n="extensionName">Deal Watch</h1>
+    </header>
+
+    <p id="error" class="error-bar" role="alert" hidden></p>
+
+    <form id="setup" class="panel" hidden>
+      <div class="card">
+        <div class="field">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l3 3" /></svg>
+          <div class="field-body">
+            <label for="token" data-i18n="tokenLabel">Notion access token</label>
+            <input id="token" type="password" autocomplete="off" spellcheck="false" required aria-describedby="token-help" />
+            <p id="token-help" class="row-sub" data-i18n="tokenHelp"></p>
+            <div class="actions">
+              <a class="text-btn" href="https://www.notion.so/profile/integrations" target="_blank" rel="noreferrer" data-i18n="createToken">Create token</a>
+              <button id="connect" class="filled-btn" type="submit" data-i18n="connect">Connect to Notion</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <main id="main" class="panel" hidden>
+      <div class="card">
+        <label class="row">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3l1.7-1.8M20 20v-4.5h-4.5" /></svg>
+          <span class="row-text">
+            <span class="row-label" data-i18n="autoCheck">Check prices automatically</span>
+            <span id="last" class="row-sub"></span>
+          </span>
+          <input id="enabled" class="switch" type="checkbox" role="switch" />
+        </label>
+      </div>
+
+      <h2 class="section" data-i18n="recent">Recent checks</h2>
+      <div class="card">
+        <ul id="history" class="history"></ul>
+        <p id="empty" class="empty" data-i18n="empty" hidden></p>
+      </div>
+
+      <footer class="footer">
+        <button id="sign-out" class="text-btn" type="button" data-i18n="signOut">Sign out</button>
+        <a id="open" class="text-btn" target="_blank" rel="noreferrer" data-i18n="openNotion">Open Notion</a>
+        <button id="check" class="filled-btn" type="button" data-i18n="checkNow">Check now</button>
+      </footer>
+      <p id="status" class="status" role="status"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

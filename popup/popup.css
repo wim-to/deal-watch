@@ -1,0 +1,385 @@
+/* Follows the Material look of Chrome's own settings pages (chrome://settings)
+   so the popup feels native in Chromium browsers, in both light and dark mode.
+   Two tones: a tinted page, and each group of settings in a rounded card with an
+   icon at the start of every row. */
+
+:root {
+  color-scheme: light dark;
+  --page: #f0f4f9;
+  --surface: #ffffff;
+  --on-surface: #1f1f1f;
+  --on-surface-variant: #474747;
+  --outline: #8f8f8f; /* field edges at 3:1 or more (WCAG 1.4.11); Chrome's #c7c7c7 is 1.7:1 */
+  --placeholder: #6b6b6b;
+  --divider: #e3e3e3;
+  --primary: #0b57d0;
+  --on-primary: #ffffff;
+  --primary-container: #d3e3fd;
+  --hover: rgba(31, 31, 31, 0.08);
+  --error: #b3261e;
+  --error-container: #f9dedc;
+  --on-error-container: #410e0b;
+  --radius-card: 16px;
+  --switch-track-off: #e3e3e3;
+  --switch-thumb-off: #747775;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131314;
+    --surface: #1f1f1f;
+    --on-surface: #e3e3e3;
+    --on-surface-variant: #c4c7c5;
+    --outline: #7a7a7a;
+    --placeholder: #9e9e9e;
+    --divider: #3c3c3c;
+    --primary: #a8c7fa;
+    --on-primary: #062e6f;
+    --primary-container: #0842a0;
+    --hover: rgba(227, 227, 227, 0.08);
+    --error: #f2b8b5;
+    --error-container: #8c1d18;
+    --on-error-container: #f9dedc;
+    --switch-track-off: #444746;
+    --switch-thumb-off: #8e918f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--page);
+}
+
+body {
+  width: 360px;
+  font-family: system-ui, "Segoe UI", Roboto, "Google Sans", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--on-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Header */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+
+.header-icon {
+  flex: 0 0 auto;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* What went wrong, above everything else. */
+
+.error-bar {
+  margin: 12px 16px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--error-container);
+  color: var(--on-error-container);
+  overflow-wrap: anywhere;
+}
+
+/* Panels */
+
+.panel {
+  padding: 16px;
+}
+
+.card {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.card > * + * {
+  border-top: 1px solid var(--divider);
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--on-surface-variant);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row-label {
+  font-weight: 500;
+}
+
+.row-sub {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Switch (Chrome cr-toggle style) */
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--switch-track-off);
+  border: 2px solid var(--switch-thumb-off);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--switch-thumb-off);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.switch:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.switch:checked::before {
+  background: var(--on-primary);
+  transform: translateX(16px);
+}
+
+/* Fields */
+
+.field {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.field > .icon {
+  margin-top: 2px;
+}
+
+.field-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+input[type="password"] {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+}
+
+input[type="password"]:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/* Buttons */
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.status {
+  margin: 8px 0 0;
+  color: var(--on-surface-variant);
+  text-align: right;
+}
+
+.status:empty {
+  display: none;
+}
+
+.text-btn,
+.filled-btn {
+  height: 32px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.text-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  text-decoration: none;
+  background: none;
+  color: var(--primary);
+  font-size: 12px;
+}
+
+.actions .text-btn {
+  margin-left: -12px;
+}
+
+.text-btn:hover {
+  background: var(--hover);
+}
+
+.filled-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.filled-btn:hover:not(:disabled) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+}
+
+.filled-btn:disabled {
+  background: var(--hover);
+  color: var(--on-surface-variant);
+  cursor: not-allowed;
+}
+
+/* Recent checks */
+
+.section {
+  margin: 20px 0 8px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history {
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.history li + li {
+  border-top: 1px solid var(--divider);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.check:hover {
+  background: var(--hover);
+}
+
+.check:focus-visible {
+  outline-offset: -2px;
+}
+
+.check .row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check-result {
+  flex: 0 0 auto;
+  max-width: 45%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.check-result s {
+  color: var(--on-surface-variant);
+}
+
+.empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--on-surface-variant);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.footer .filled-btn {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::before,
+  .text-btn,
+  .filled-btn {
+    transition: none;
+  }
+}

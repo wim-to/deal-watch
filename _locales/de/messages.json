@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Prüft die Preise der Angebote in deiner Notion-Datenbank und trägt Änderungen ein."
+  },
+  "tokenLabel": {
+    "message": "Notion-Zugriffstoken"
+  },
+  "tokenHelp": {
+    "message": "Gib dem Token Zugriff auf die Datenbanken Deals und Shops. Es bleibt in diesem Browser."
+  },
+  "createToken": {
+    "message": "Token erstellen"
+  },
+  "connect": {
+    "message": "Mit Notion verbinden"
+  },
+  "autoCheck": {
+    "message": "Preise automatisch prüfen"
+  },
+  "lastCheck": {
+    "message": "Letzter Durchlauf: $1"
+  },
+  "neverChecked": {
+    "message": "Startet innerhalb einer Minute"
+  },
+  "recent": {
+    "message": "Letzte Prüfungen"
+  },
+  "empty": {
+    "message": "Noch keine Angebote geprüft."
+  },
+  "signOut": {
+    "message": "Abmelden"
+  },
+  "openNotion": {
+    "message": "Notion öffnen"
+  },
+  "checkNow": {
+    "message": "Jetzt prüfen"
+  },
+  "checking": {
+    "message": "Einige Angebote werden geprüft…"
+  },
+  "alreadyChecking": {
+    "message": "Es läuft bereits eine Prüfung."
+  },
+  "checkedCount": {
+    "message": "Geprüfte Angebote: $1"
+  },
+  "nothingDue": {
+    "message": "Alles ist aktuell."
+  },
+  "statusSoldOut": {
+    "message": "Ausverkauft"
+  },
+  "statusSelector": {
+    "message": "Selektor nötig"
+  },
+  "statusReview": {
+    "message": "Zu prüfen"
+  },
+  "statusBlocked": {
+    "message": "Blockiert"
+  },
+  "statusGone": {
+    "message": "Seite weg"
+  },
+  "problemToken": {
+    "message": "Notion akzeptiert dieses Token nicht. Melde dich gegebenenfalls ab und gib ein neues ein."
+  },
+  "problemOffline": {
+    "message": "Notion ist nicht erreichbar. Prüfe deine Verbindung."
+  },
+  "problemBusy": {
+    "message": "Notion ist überlastet. Der nächste Durchlauf versucht es erneut."
+  },
+  "problemMissing": {
+    "message": "In Notion nicht gefunden: $1. Gib dem Token Zugriff und prüfe, ob die Felder noch existieren."
+  },
+  "problemOther": {
+    "message": "Etwas ist schiefgelaufen: $1"
+  }
+}

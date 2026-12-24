@@ -1,0 +1,24 @@
+# Architecture
+
+```
+manifest.json      permissions, worker, popup
+background.js      the round: alarm, one batch at a time, popup orders
+lib/notion.js      all Notion requests and field names
+lib/check.js       opens one page: download first, background tab second
+lib/update.js      what a result means for the offer in Notion
+extract.js         finds the price in a page (also used by the agent)
+offscreen.*        parses downloaded pages, as a service worker has no DOM
+popup/             connect, pause, check now, recent checks
+_locales/          six languages
+tests/             unit tests, and browser.js for the whole extension
+```
+
+## A round
+
+1. An alarm wakes the worker every two minutes. A Web Lock keeps two rounds from overlapping.
+2. Notion returns the offers that were never checked, or else those checked longest ago. Up to three are taken, each from a different shop.
+3. The page is downloaded with the browser's cookies and parsed offscreen, without running its scripts. When that gives no price, or the shop has `Tabblad nodig`, the page opens in a muted background tab.
+4. `extract.js` looks in this order: the shop's selector from Shops, JSON-LD, microdata, meta tags. With a selector, JSON-LD still decides whether the wanted size is sold out.
+5. `decide` turns the result into a status, and the offer is saved. `Prijs`, the agent's delivered total, is never written.
+
+Notion holds the queue and the prices. The browser only keeps the token, the switch and the last 30 checks for the popup.

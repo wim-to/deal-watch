@@ -1,0 +1,86 @@
+{
+  "extensionName": {
+    "message": "Deal Watch"
+  },
+  "extensionDescription": {
+    "message": "Controlla i prezzi delle offerte nel tuo database Notion e annota le variazioni."
+  },
+  "tokenLabel": {
+    "message": "Token di accesso Notion"
+  },
+  "tokenHelp": {
+    "message": "Dai al token l’accesso ai database Deals e Shops. Resta in questo browser."
+  },
+  "createToken": {
+    "message": "Crea token"
+  },
+  "connect": {
+    "message": "Collegati a Notion"
+  },
+  "autoCheck": {
+    "message": "Controlla i prezzi automaticamente"
+  },
+  "lastCheck": {
+    "message": "Ultimo giro: $1"
+  },
+  "neverChecked": {
+    "message": "Parte entro un minuto"
+  },
+  "recent": {
+    "message": "Controlli recenti"
+  },
+  "empty": {
+    "message": "Nessuna offerta controllata finora."
+  },
+  "signOut": {
+    "message": "Esci"
+  },
+  "openNotion": {
+    "message": "Apri Notion"
+  },
+  "checkNow": {
+    "message": "Controlla ora"
+  },
+  "checking": {
+    "message": "Controllo di alcune offerte…"
+  },
+  "alreadyChecking": {
+    "message": "Un controllo è già in corso."
+  },
+  "checkedCount": {
+    "message": "Offerte controllate: $1"
+  },
+  "nothingDue": {
+    "message": "È tutto aggiornato."
+  },
+  "statusSoldOut": {
+    "message": "Esaurito"
+  },
+  "statusSelector": {
+    "message": "Serve un selettore"
+  },
+  "statusReview": {
+    "message": "Da verificare"
+  },
+  "statusBlocked": {
+    "message": "Bloccato"
+  },
+  "statusGone": {
+    "message": "Pagina rimossa"
+  },
+  "problemToken": {
+    "message": "Notion non accetta questo token. Se serve, esci e inseriscine uno nuovo."
+  },
+  "problemOffline": {
+    "message": "Notion non è raggiungibile. Controlla la connessione."
+  },
+  "problemBusy": {
+    "message": "Notion è sovraccarico. Il prossimo giro riproverà."
+  },
+  "problemMissing": {
+    "message": "Non trovato in Notion: $1. Dai l’accesso al token e verifica che i campi esistano ancora."
+  },
+  "problemOther": {
+    "message": "Qualcosa è andato storto: $1"
+  }
+}

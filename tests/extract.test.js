@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../extract.js';
+
+const { parsePrice, parseCurrency, normalizeSize, parseSizes, sizeFromName, jsonLdOffers, choose } = globalThis.DealWatchExtract;
+const URL_ = 'https://shop.be/x-ultra?color=1';
+const read = (data, sizes = '') => choose(jsonLdOffers([JSON.stringify(data)], URL_), parseSizes(sizes), URL_);
+const offer = (price, extra) => ({ '@type': 'Offer', price, priceCurrency: 'EUR', ...extra });
+
+test('prices as shops write them', () => {
+  const cases = {
+    '€ 49,99': 49.99, '49.99 €': 49.99, '€ 1.299,95': 1299.95, '1 299,95 €': 1299.95, '1\u202f299,95 €': 1299.95,
+    '€1,299.95': 1299.95, '49,-': 49, 'EUR 50': 50, '49\n   99': 49.99, '€ 40,00 -20%': 40, '€49,99 €49,99': 49.99, '1 299 €': 1299,
+  };
+  for (const [text, price] of Object.entries(cases)) assert.equal(parsePrice(text), price, text);
+});
+
+test('two prices or none is no price', () => {
+  for (const text of ['€ 89,95 € 120,00', '', 'Gratis verzending', null, '-20%', '€ 0,00']) assert.equal(parsePrice(text), null, String(text));
+});
+
+test('currencies', () => {
+  assert.equal(parseCurrency('€ 5'), 'EUR');
+  assert.equal(parseCurrency('£5'), 'GBP');
+  assert.equal(parseCurrency('5'), null);
+});
+
+test('sizes in every notation', () => {
+  const cases = { 42: '42', '42 2/3': '42 2/3', '42⅔': '42 2/3', '42.7': '42 2/3', '42,5': '42.5', 'EU 42 2/3 / UK 8.5': '42 2/3', 'UK 8': null, 'US 42': null, '10': null, 'One size': null };
+  for (const [text, size] of Object.entries(cases)) assert.equal(normalizeSize(text), size, text);
+  assert.deepEqual(parseSizes('42, 42 2/3'), ['42', '42 2/3']);
+  assert.equal(sizeFromName('X Ultra 360 GTX - 42 2/3'), '42 2/3');
+  assert.equal(sizeFromName('Salomon Cross 12'), null);
+});
+
+test('a simple product', () => {
+  assert.partialDeepStrictEqual(read({ '@type': 'Product', offers: offer('104.80', { availability: 'https://schema.org/InStock' }) }), { status: 'ok', price: 104.8, currency: 'EUR' });
+});
+
+test('sold out', () => {
+  assert.equal(read({ '@type': 'Product', offers: offer(50, { availability: 'OutOfStock' }) }).status, 'soldout');
+});
+
+const variants = (sizes) => ({ '@graph': [{ '@type': 'ProductGroup', hasVariant: sizes.map(([size, price, stock]) => ({ '@type': 'Product', size, offers: offer(price, { availability: stock ? 'InStock' : 'OutOfStock' }) })) }] });
+
+test('the wanted size decides price and stock', () => {
+  const page = variants([['41', 90, true], ['42', 110, true], ['42 2/3', 105, true]]);
+  assert.partialDeepStrictEqual(read(page, '42'), { status: 'ok', price: 110, sizeSeen: true });
+  assert.partialDeepStrictEqual(read(page, '42, 42 2/3'), { status: 'ok', price: 105 });
+  assert.equal(read(variants([['41', 90, true], ['42', 110, false]]), '42').status, 'soldout');
+  assert.partialDeepStrictEqual(read(variants([['41', 90, true]]), '42'), { status: 'soldout', reason: 'size' });
+});
+
+test('different prices for one size are not guessed', () => {
+  assert.equal(read(variants([['42', 110, true], ['42', 95, true]]), '42').status, 'ambiguous');
+  assert.equal(read({ '@type': 'Product', offers: [offer(50), offer(60)] }).status, 'ambiguous');
+});
+
+test('the offer of the exact address wins over other colours', () => {
+  const page = { '@type': 'Product', offers: [offer(50, { url: '/x-ultra?color=1' }), offer(60, { url: '/x-ultra?color=2' })] };
+  assert.partialDeepStrictEqual(read(page), { status: 'ok', price: 50 });
+});
+
+test('a "from" price is not a price', () => {
+  assert.equal(read({ '@type': 'Product', offers: { '@type': 'AggregateOffer', lowPrice: 50, highPrice: 80 } }).status, 'ambiguous');
+  assert.partialDeepStrictEqual(read({ '@type': 'Product', offers: { '@type': 'AggregateOffer', lowPrice: '50.00', highPrice: 50, priceCurrency: 'EUR' } }), { status: 'ok', price: 50 });
+});
+
+test('the old price in a price specification is ignored', () => {
+  const specs = [{ price: 120, priceType: 'https://schema.org/ListPrice' }, { price: 90 }];
+  assert.partialDeepStrictEqual(read({ '@type': 'Product', offers: { '@type': 'Offer', priceCurrency: 'EUR', priceSpecification: specs } }), { status: 'ok', price: 90 });
+});
+
+test('broken data and recommended products are ignored', () => {
+  assert.equal(choose(jsonLdOffers(['{oops', JSON.stringify({ '@type': 'ItemList', itemListElement: [{ item: { '@type': 'Product', offers: offer(5) } }] })], URL_), [], URL_).status, 'none');
+});
