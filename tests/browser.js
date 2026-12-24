@@ -54,6 +54,9 @@ const SHOPS = {
   'carousel.test': () => '<div itemscope itemtype="https://schema.org/Product"><span itemprop="price" content="65"></span></div><div itemscope itemtype="https://schema.org/Product"><h1>X Ultra</h1><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="95"><link itemprop="availability" href="https://schema.org/InStock"></div></div>',
   'cents.test': () => '<div class="now">€ 99<sup>95</sup></div>',
   'robot.test': () => ({ body: '<!DOCTYPE html><title>Robotstofzuiger X1</title><div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p></div>' }),
+  'elsewhere.test': () => ({ code: 302, headers: { Location: 'https://www.simple.test/p/1' }, body: '' }),
+  // A download is anonymous.
+  'cookie.test': (req) => simple(req.headers.cookie ? 50 : 60),
   // Opened in a tab, this would be downloaded.
   'file.test': () => ({ type: 'application/zip', body: 'PK' }),
   // An image that never arrives, and a price written by a script.
@@ -125,8 +128,8 @@ const server = https.createServer({ key: fs.readFileSync(`${work}/key.pem`), cer
   const host = req.headers.host.replace(/^www\./, '');
   const answer = host === 'api.notion.com' ? notion(req, raw && JSON.parse(raw)) : req.url === '/p/1' && SHOPS[host]?.(req);
   if (req.url === '/hang') return;
-  const { code = 200, open, type = 'text/html; charset=utf-8', body } = typeof answer === 'string' ? { body: `<!DOCTYPE html><title>Product</title>${answer}` } : answer || { code: 404, body: '' };
-  res.writeHead(code, { 'Content-Type': type });
+  const { code = 200, open, headers, type = 'text/html; charset=utf-8', body } = typeof answer === 'string' ? { body: `<!DOCTYPE html><title>Product</title>${answer}` } : answer || { code: 404, body: '' };
+  res.writeHead(code, { 'Content-Type': type, ...headers });
   if (open) res.write(body);
   else res.end(body);
 });
@@ -142,6 +145,7 @@ const context = await chromium.launchPersistentContext(`${work}/profile`, {
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const page = await context.newPage();
+  await context.addCookies([{ name: 'session', value: '1', url: 'https://www.cookie.test/' }]);
   page.on('pageerror', (error) => { throw error; });
   const shoot = async (name) => {
     if (!shots) return;
@@ -229,6 +233,8 @@ try {
     'carousel.test': ['OK', 95],
     'cents.test': ['OK', 99.95],
     'robot.test': ['OK', 80],
+    'elsewhere.test': ['Te controleren', null],
+    'cookie.test': ['OK', 60],
     'file.test': ['Te controleren', null],
     'slow.test': ['OK', 88],
     'stuck.test': ['Te controleren', null],

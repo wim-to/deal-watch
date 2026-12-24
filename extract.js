@@ -19,8 +19,10 @@
 
   /** The one price in a text, or null when there is none or more than one. */
   function parsePrice(text) {
-    const clean = String(text ?? '')
-      .replace(/[\s\u00a0\u202f]+/g, ' ')
+    const given = String(text ?? '').replace(/[\s\u00a0\u202f]+/g, ' ');
+    // Never a price, and slow to search.
+    if (given.length > 1000) return null;
+    const clean = given
       .replace(/[-–−]?\s?\d+(?:[.,]\d+)?\s?%/g, ' ')
       .trim();
     // Euros and cents in separate elements: "49 99".
@@ -74,7 +76,7 @@
 
   /** "EU 42⅔", "42.7" and "42 2/3" all become "42 2/3"; null when it isn't an EU shoe size. */
   function normalizeSize(value) {
-    let s = String(value ?? '').toLowerCase().replace(/\s*⅔/g, ' 2/3').replace(/\s*⅓/g, ' 1/3').replace(/\s*½/g, '.5');
+    let s = String(value ?? '').slice(0, 100).toLowerCase().replace(/\s*⅔/g, ' 2/3').replace(/\s*⅓/g, ' 1/3').replace(/\s*½/g, '.5');
     const eu = s.match(/\beur?\b[\s:.]*(\d{2}(?:\s\d\/\d|[.,]\d+)?)/) ?? s.match(/(?<![\d.,/])(\d{2}(?:\s\d\/\d|[.,]\d+)?)\s*eur?\b/);
     if (eu) s = eu[1];
     else if (/\b(uk|us|cm)\b/.test(s)) return null;
@@ -93,7 +95,7 @@
 
   /** A size at the end of a variant's name: "X Ultra 360 - 42 2/3" or "…, EU 42". */
   function sizeFromName(name) {
-    const m = String(name ?? '').match(/(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*(\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?)\s*$/i);
+    const m = String(name ?? '').slice(-100).match(/(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*(\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?)\s*$/i);
     return m ? normalizeSize(m[1]) : null;
   }
 
@@ -163,10 +165,10 @@
     return found;
   }
 
-  const plainName = (name) => String(text(name) ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const plainName = (name) => String(text(name) ?? '').slice(0, 300).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
   /** The product's name without a size at the end, so that its variants share one name. */
-  const familyName = (product) => plainName(sizeFromName(product.name) ? String(product.name).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name);
+  const familyName = (product) => plainName(sizeFromName(product.name) ? String(product.name).slice(-300).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name);
 
   /**
    * Every offer in the page's JSON-LD. Products inside lists ("others also bought") don't count.
@@ -184,7 +186,7 @@
     };
     for (const block of blocks) {
       try {
-        visit(JSON.parse(block.replace(/^\s*(?:<!--|\/\*.*?\*\/|<!\[CDATA\[)|(?:-->|\]\]>)\s*;?\s*$/g, '').replace(/[\u0000-\u001f]+/g, ' ')));
+        visit(JSON.parse(block.trim().replace(/^(?:<!--|\/\*.*?\*\/|<!\[CDATA\[)|(?:-->|\]\]>) ?;?$/g, '').replace(/[\u0000-\u001f]+/g, ' ')));
       } catch {
         // A shop's broken JSON is the same as none.
       }

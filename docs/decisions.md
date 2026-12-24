@@ -34,7 +34,9 @@ A download is light and invisible. A tab runs the shop's scripts and passes as t
 
 ## Access to all https sites
 
-New shops arrive every day, and asking for permission per shop would stop the round each time. Links are limited to public https addresses, the same rule as in the Content extension, so a row in Notion can't point this browser at a router or an intranet.
+New shops arrive every day, and asking for permission per shop would stop the round each time. Links are limited to public https addresses, and a page that leads to another site is reported instead of read. This is a barrier, not a wall: a public name can still lead to a private address, and a redirect is only seen once it has been followed.
+
+Downloads carry no cookies, so a row in Notion can't read a page the user is logged in to that way. A tab does have the cookies, as it is a normal visit. Whoever can write in Deals can therefore make the browser open a page there and learn a price from it; give access to Deals only to people and agents you trust.
 
 ## The house style of the other extensions
 

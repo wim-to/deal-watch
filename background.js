@@ -194,8 +194,11 @@ async function connect(token) {
 }
 
 async function signOut() {
-  await chrome.storage.local.clear();
-  await chrome.storage.session.clear();
+  // Not while a check is being added to the history, or that one would stay behind.
+  await navigator.locks.request('history', async () => {
+    await chrome.storage.local.clear();
+    await chrome.storage.session.clear();
+  });
   await showProblem(null);
   await schedule();
   return { ok: true };
