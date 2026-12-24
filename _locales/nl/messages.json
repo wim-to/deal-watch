@@ -42,10 +42,7 @@
     "message": "Nu controleren"
   },
   "checking": {
-    "message": "Enkele aanbiedingen controleren…"
-  },
-  "alreadyChecking": {
-    "message": "Er loopt al een controle."
+    "message": "Bezig… Je mag dit venster sluiten, het gaat dan trager verder."
   },
   "nothingDue": {
     "message": "Alles is bijgewerkt."

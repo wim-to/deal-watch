@@ -42,10 +42,7 @@
     "message": "Controlla ora"
   },
   "checking": {
-    "message": "Controllo di alcune offerte…"
-  },
-  "alreadyChecking": {
-    "message": "Un controllo è già in corso."
+    "message": "Controllo in corso… Puoi chiudere questa finestra, continuerà più lentamente."
   },
   "nothingDue": {
     "message": "È tutto aggiornato."

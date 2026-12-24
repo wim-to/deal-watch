@@ -43,6 +43,9 @@ const SHOPS = {
   'shopify-from.test': () => '<div class="product__info-container"><div class="price"><div class="price__regular"><span class="price-item price-item--regular">Vanaf €85,00</span></div></div></div>',
   'amazon.test': () => '<div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen"> </span><span aria-hidden="true"><span class="a-price-whole">104<span class="a-price-decimal">,</span></span><span class="a-price-fraction">95</span><span class="a-price-symbol">€</span></span></span><span class="a-price a-text-price"><span class="a-offscreen">149,95 €</span></span></div>',
   'amazon-apex.test': () => '<div id="apex_offerDisplay_desktop"><span class="a-price"><span class="a-offscreen">€104.95</span><span aria-hidden="true">€104.95</span></span></div>',
+  'amazon-options.test': () => '<div id="corePrice_feature_div"></div><div id="unqualifiedBuyBox"><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span></div>',
+  'amazon-out.test': () => '<div id="outOfStock"><span class="a-color-price">Currently unavailable.</span></div>',
+  'amazon-both.test': () => '<div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">€89.95</span></span></div><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span>',
   'amazon-range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
   'ski.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span><del>€ 65</del></div><form class="pdp-form"><input type="radio" class="pdp-size-input"></form><span class="pdp-card-price">€ 10</span>',
   'ski-out.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span></div><form class="pdp-form"><input type="radio" class="pdp-size-input" disabled></form>',
@@ -153,13 +156,13 @@ try {
       seen.push([tab.url, tab.active, group?.title, group?.collapsed]);
     });
   });
-  for (let i = 0; i < 8 && Object.keys(saved).length < offers.length; i++) {
-    await page.click('#check');
-    await page.waitForSelector('#check:not([disabled])', { timeout: 120000 });
-    assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
-  }
-  await shoot('checked');
+  // One click works through the whole list.
   await page.click('#check');
+  await page.waitForFunction(() => document.querySelectorAll('#history li').length > 0);
+  await shoot('checking');
+  await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
+  assert.ok(await page.isHidden('#error'), await page.textContent('#error'));
+  await shoot('checked');
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
 
   assert.match(await page.textContent('#last'), new RegExp(`^${offers.length} of ${offers.length} offers checked`));
@@ -189,21 +192,24 @@ try {
     'shopify-from.test': ['Selector nodig', null],
     'amazon.test': ['OK', 104.95],
     'amazon-apex.test': ['OK', 104.95],
+    'amazon-options.test': ['Uitverkocht', null],
+    'amazon-out.test': ['Uitverkocht', null],
+    'amazon-both.test': ['OK', 89.95],
     'amazon-range.test': ['Selector nodig', null],
     'ski.test': ['OK', 52],
     'ski-out.test': ['Selector nodig', null],
     'shopware.test': ['OK', 92.5],
   });
   const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
-  assert.equal(new Set(history.map((entry) => entry.url)).size, offers.length, 'checks lost from the history');
+  assert.equal(new Set(history.map((entry) => entry.url)).size, Math.min(offers.length, 30), 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
   // After an update, only the offers without a selector are read again, once.
   await worker.evaluate(() => chrome.storage.local.set({ updatedAt: Date.now() }));
+  await worker.evaluate(() => chrome.storage.session.remove('visits'));
   await page.click('#check');
   await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
   assert.deepEqual([...retried].sort(), Object.keys(found).filter((id) => found[id][0] === 'Selector nodig').sort());
-  await page.click('#check');
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
 
   const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));

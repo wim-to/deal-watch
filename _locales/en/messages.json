@@ -42,10 +42,7 @@
     "message": "Check now"
   },
   "checking": {
-    "message": "Checking a few offers…"
-  },
-  "alreadyChecking": {
-    "message": "A check is already running."
+    "message": "Checking… You can close this window; it continues more slowly."
   },
   "nothingDue": {
     "message": "Everything is up to date."

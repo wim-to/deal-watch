@@ -117,9 +117,15 @@ $('setup').addEventListener('submit', async (event) => {
   $('check').focus();
 });
 
-$('enabled').addEventListener('change', () => send('enable', { enabled: $('enabled').checked }));
+let stop = false;
+
+$('enabled').addEventListener('change', () => {
+  stop = !$('enabled').checked;
+  send('enable', { enabled: $('enabled').checked });
+});
 
 $('sign-out').addEventListener('click', async () => {
+  stop = true;
   await send('signOut');
   await render();
   $('token').focus();
@@ -127,12 +133,19 @@ $('sign-out').addEventListener('click', async () => {
 
 $('check').addEventListener('click', async () => {
   $('check').disabled = true;
-  $('status').textContent = t('checking');
-  const answer = await send('checkNow');
+  // With automatic checking off, closing the popup does stop it.
+  $('status').textContent = $('enabled').checked ? t('checking') : '';
+  // Round after round while the popup is open. Once it closes, the worker goes on at its own pace.
+  stop = false;
+  let answer;
+  let first = true;
+  do {
+    answer = await send('checkNow', { first });
+    if (answer.busy || (answer.more && !answer.checked)) await new Promise((resolve) => setTimeout(resolve, 3000));
+    if (!answer.busy) first = false;
+  } while (!stop && (answer.busy || answer.more));
   $('check').disabled = false;
-  if (answer.failed) $('status').textContent = '';
-  else if (answer.busy) $('status').textContent = t('alreadyChecking');
-  else $('status').textContent = answer.checked ? '' : t('nothingDue');
+  $('status').textContent = stop || answer.failed ? '' : t('nothingDue');
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {

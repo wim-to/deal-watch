@@ -58,6 +58,7 @@ test('every other result has a status and leaves the price alone', () => {
 test('one offer per shop in a batch', () => {
   const offers = ['https://www.a.be/1', 'https://a.be/2', 'https://b.be/1', 'https://c.be/1', 'https://d.be/1'].map((url) => ({ url }));
   assert.deepEqual(pickBatch(offers, 3, hostKey).map((o) => o.url), ['https://www.a.be/1', 'https://b.be/1', 'https://c.be/1']);
+  assert.deepEqual(pickBatch(offers, 3, hostKey, ['a.be']).map((o) => o.url), ['https://b.be/1', 'https://c.be/1', 'https://d.be/1']);
 });
 
 test('only public https pages', () => {

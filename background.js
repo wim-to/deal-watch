@@ -9,6 +9,8 @@ const EVERY_MINUTES = 1;
 /** Each from another shop, so a shop sees one visit per round at most. */
 const BATCH = 10;
 const PARALLEL = 4;
+/** Rounds by hand follow each other at once; a shop still gets this much rest in between. */
+const REST_SECONDS = 30;
 /** Under 24 hours, so an offer doesn't slip to a later time every day. */
 const RECHECK_HOURS = 20;
 const RULES_MINUTES = 10;
@@ -48,8 +50,14 @@ async function showProblem(problem) {
   if (problem) await chrome.action.setBadgeBackgroundColor({ color: '#b3261e' });
 }
 
+/** The shops visited just now, with the time. */
+async function restingShops() {
+  const { visits = {} } = await chrome.storage.session.get('visits');
+  return Object.fromEntries(Object.entries(visits).filter(([, at]) => Date.now() - at < REST_SECONDS * 1000));
+}
+
 /** One batch. Never two at once: a second call returns while the first is busy. */
-function run(byHand) {
+function run(byHand, first = false) {
   return navigator.locks.request('run', { ifAvailable: true }, async (lock) => {
     if (!lock) return { checked: 0, busy: true };
     const { token, tables, enabled, updatedAt } = await settings();
@@ -58,9 +66,12 @@ function run(byHand) {
     try {
       await closeLeftoverTabs();
       const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000), new Date(updatedAt));
-      const batch = pickBatch(due, BATCH, hostKey);
+      const visits = await restingShops();
+      const batch = pickBatch(due, BATCH, hostKey, Object.keys(visits));
+      if (due.length && !batch.length) return { checked: 0, more: true };
+      await chrome.storage.session.set({ visits: { ...visits, ...Object.fromEntries(batch.map(({ url }) => [hostKey(url), Date.now()])) } });
       if (batch.length) {
-        const rules = await rulesFor(token, tables, byHand);
+        const rules = await rulesFor(token, tables, first);
         let stopped = false;
         const work = async () => {
           while (batch.length && !stopped) {
@@ -87,12 +98,12 @@ function run(byHand) {
         if (failed) throw failed.reason;
         if (stopped) return { checked };
       }
-      const progress = await countProgress(token, tables, checked, byHand);
+      const progress = await countProgress(token, tables, checked, first);
       // Signed out meanwhile: leave nothing behind.
       if ((await settings()).token !== token) return { checked };
       await chrome.storage.local.set({ lastCheck: Date.now(), progress });
       await showProblem(null);
-      return { checked };
+      return { checked, more: due.length > 0 };
     } catch (error) {
       console.error(error);
       await showProblem({ code: error.code || 'unknown', message: error.message, tables: error.tables || [] });
@@ -131,7 +142,7 @@ async function signOut() {
 const ACTIONS = {
   connect: ({ token }) => connect(token),
   signOut,
-  checkNow: () => run(true),
+  checkNow: ({ first }) => run(true, Boolean(first)),
   enable: async ({ enabled }) => {
     await chrome.storage.local.set({ enabled });
     await schedule();

@@ -42,10 +42,7 @@
     "message": "Comprobar"
   },
   "checking": {
-    "message": "Comprobando algunas ofertas…"
-  },
-  "alreadyChecking": {
-    "message": "Ya hay una comprobación en curso."
+    "message": "Comprobando… Puedes cerrar esta ventana; seguirá más despacio."
   },
   "nothingDue": {
     "message": "Todo está al día."

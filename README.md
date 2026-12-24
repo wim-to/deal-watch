@@ -16,7 +16,7 @@ A Chrome extension that rereads the prices of the offers in a Notion database an
 - It reads the price from the data shops publish for search engines, from the standard layout of Amazon, WooCommerce, Magento, PrestaShop, Shopify and Shopware, or with a CSS selector the agent saved for that shop.
 - For shoes it follows the wanted sizes: a pair that is sold out in your size counts as sold out, where the shop says so.
 - It never guesses. Several prices, another currency or an unlikely jump are left for the agent to look at.
-- The popup shows the last checks, pauses checking and starts a round by hand, in English, Dutch, French, German, Spanish and Italian.
+- The popup shows the last checks, pauses checking and works through the list at once, in English, Dutch, French, German, Spanish and Italian.
 
 It works while Chrome is open. Some shops only show their price in a real page; for those a tab opens in a collapsed tab group and closes by itself.
 
