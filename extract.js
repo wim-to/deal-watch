@@ -123,7 +123,8 @@
       if (!offer || typeof offer !== 'object') continue;
       const base = {
         size: sizeOf(offer) ?? sizeOf(offer.itemOffered) ?? sizeOf(product),
-        url: offer.url ?? product.url ?? inheritedUrl ?? null,
+        url: String(offer.url ?? product.url ?? inheritedUrl ?? '').replace(/&amp;/g, '&') || null,
+        color: String(text(list(offer.color ?? product.color)[0]) ?? '').trim() || null,
         available: availability(offer.availability),
       };
       if (isType(offer, /AggregateOffer/)) {
@@ -170,7 +171,7 @@
       const a = new URL(url, pageUrl);
       const b = new URL(pageUrl);
       const path = (u) => u.pathname.replace(/\/$/, '');
-      return Boolean(url) && a.hostname === b.hostname && path(a) === path(b) && (!withQuery || a.search === b.search);
+      return Boolean(url) && a.hostname === b.hostname && path(a) === path(b) && (!withQuery || a.search.replace(/&$/, '') === b.search.replace(/&$/, ''));
     } catch {
       return false;
     }
@@ -201,29 +202,37 @@
     if (!priced.length) return { status: 'none' };
     if (priced.some((offer) => offer.range)) return { status: 'ambiguous', reason: 'range' };
 
-    // Different prices are only fine between two wanted sizes; within one size it is a colour or a
-    // seller, and nothing here says which.
+    // Different prices are fine between two wanted sizes, and between colours the page names: then
+    // the cheapest counts. Anything else may be a seller or an unwanted size.
     const bySize = new Map();
     for (const offer of priced) bySize.set(offer.size, [...(bySize.get(offer.size) || []), offer.price]);
     const mixed = [...bySize.values()].some((prices) => distinct(prices).length > 1);
-    if (mixed || (!sizeSeen && distinct(priced.map((offer) => offer.price)).length > 1)) {
+    const several = mixed || (!sizeSeen && distinct(priced.map((offer) => offer.price)).length > 1);
+    const byColor = priced.every((offer) => offer.color) && (sizeSeen || !wanted.length);
+    if (several && !byColor) {
       return { status: 'ambiguous', reason: 'several' };
     }
     const best = priced.reduce((a, b) => (b.price < a.price ? b : a));
-    return { status: 'ok', price: best.price, currency: parseCurrency(best.currency), sizeSeen };
+    return { status: 'ok', price: best.price, currency: parseCurrency(best.currency), sizeSeen, ...(several && { color: best.color }) };
   }
 
   // --- Shop platforms -------------------------------------------------------
 
+  const AMAZON = ':is(#corePriceDisplay_desktop_feature_div, #corePrice_feature_div, #apex_offerDisplay_desktop, #apex_desktop_newAccordionRow)';
+
   /**
    * Where the standard themes of common platforms put the price of the product itself, taken from
-   * their own templates. Many shops keep these class names. `from` marks a "from" price.
+   * their own templates or pages. Many shops keep these class names. `from` marks a "from" price, and
+   * without `buyable` on the page it isn't clear that the product can be bought.
    */
   const PLATFORMS = [
     { name: 'woocommerce', price: '.entry-summary p.price .woocommerce-Price-amount:not(del *, .woocommerce-price-suffix *)', soldOut: '.entry-summary p.stock.out-of-stock' },
     { name: 'magento', price: '.product-info-main .price-box [data-price-type="finalPrice"]', attribute: 'data-price-amount', soldOut: '.product-info-main .stock.unavailable', from: '.product-info-main .normal-price .price-label' },
     { name: 'prestashop', price: '.product-prices .current-price-value', attribute: 'content', soldOut: '#product-availability .alert-danger' },
     { name: 'shopify', price: '.product__info-container .price--on-sale .price-item--sale, .product__info-container .price:not(.price--on-sale) .price__regular span.price-item--regular', soldOut: '.product__info-container .price--sold-out' },
+    { name: 'amazon', price: `${AMAZON} .a-price:not(.a-text-price)`, soldOut: '#outOfStock', from: `${AMAZON} .a-price-range` },
+    // skisport.be, aktivwinter.be and their sister shops.
+    { name: 'aktivcdn', price: '.pdp-price .pdp-price-now', buyable: '.pdp-form .pdp-size-input:not([disabled])' },
     { name: 'shopware', price: '.product-detail-buy .product-detail-price', soldOut: '.product-detail-buy .delivery-soldout' },
   ];
 
@@ -231,13 +240,13 @@
   const bare = (value) => !/\p{L}/u.test(value.replace(/\b(EUR|GBP|USD|PLN|CZK|CHF|SEK|DKK|NOK|HUF|RON|BGN)\b|zł|Kč/gi, ''));
 
   function platformPrice(doc) {
-    for (const { name, price, attribute, soldOut, from } of PLATFORMS) {
+    for (const { name, price, attribute, soldOut, from, buyable } of PLATFORMS) {
       const elements = [...doc.querySelectorAll(price)];
       if (!elements.length) continue;
       if (soldOut && doc.querySelector(soldOut)) return { status: 'soldout', source: name };
       const texts = elements.map((el) => el.textContent);
       const prices = distinct(elements.map((el, i) => (attribute && el.getAttribute(attribute) ? structuredPrice(el.getAttribute(attribute)) : bare(texts[i]) ? parsePrice(texts[i]) : null)));
-      if ((from && doc.querySelector(from)) || prices.length > 1 || !prices[0]) return { status: 'ambiguous', reason: 'platform', source: name };
+      if ((from && doc.querySelector(from)) || (buyable && !doc.querySelector(buyable)) || prices.length > 1 || !prices[0]) return { status: 'ambiguous', reason: 'platform', source: name };
       return { status: 'ok', price: Math.round(prices[0] * 100) / 100, currency: parseCurrency(texts.join(' ')), source: name, sizeSeen: false };
     }
     return { status: 'none' };

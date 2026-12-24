@@ -41,6 +41,11 @@ const SHOPS = {
   'presta-out.test': () => '<div class="product-prices"><span class="current-price-value" content="96">96,00 €</span></div><div id="product-availability"><div class="alert alert-danger">Niet op voorraad</div></div>',
   'shopify.test': () => '<div class="product__info-container"><div class="price price--on-sale"><div class="price__regular"><span class="price-item price-item--regular">€85,00</span></div><div class="price__sale"><s class="price-item price-item--regular">€110,00</s><span class="price-item price-item--sale">€85,00 EUR</span></div></div></div>',
   'shopify-from.test': () => '<div class="product__info-container"><div class="price"><div class="price__regular"><span class="price-item price-item--regular">Vanaf €85,00</span></div></div></div>',
+  'amazon.test': () => '<div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen"> </span><span aria-hidden="true"><span class="a-price-whole">104<span class="a-price-decimal">,</span></span><span class="a-price-fraction">95</span><span class="a-price-symbol">€</span></span></span><span class="a-price a-text-price"><span class="a-offscreen">149,95 €</span></span></div>',
+  'amazon-apex.test': () => '<div id="apex_offerDisplay_desktop"><span class="a-price"><span class="a-offscreen">€104.95</span><span aria-hidden="true">€104.95</span></span></div>',
+  'amazon-range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
+  'ski.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span><del>€ 65</del></div><form class="pdp-form"><input type="radio" class="pdp-size-input"></form><span class="pdp-card-price">€ 10</span>',
+  'ski-out.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span></div><form class="pdp-form"><input type="radio" class="pdp-size-input" disabled></form>',
   'shopware.test': () => '<div class="product-detail-buy"><p class="product-detail-price with-list-price">92,50 €*</p><span class="product-detail-list-price-wrapper"><span class="list-price-price">130,00 €</span></span></div>',
 };
 
@@ -66,6 +71,7 @@ const tables = {
   shops: ['Shops', [shop('selector.test', '.now'), shop('script.test', '.now')]],
 };
 const saved = {};
+const retried = new Set();
 
 function notion(req, body) {
   if (req.headers.authorization !== 'Bearer good') return { code: 401, body: JSON.stringify({ message: 'API token is invalid.' }) };
@@ -76,14 +82,20 @@ function notion(req, body) {
   const table = req.url.match(/^\/v1\/data_sources\/(\w+)\/query$/)?.[1];
   if (table) {
     const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
+    const retry = JSON.stringify(body.filter ?? '').includes('"equals":"Selector nodig"');
+    const updated = body.filter?.and?.at(-1).date?.before;
+    const stuck = () => offers.filter(({ id }) => saved[id].Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
     const recent = JSON.stringify(body.filter ?? '').includes('"before"');
     const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id] } }));
-    const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : recent ? [] : current;
+    const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : retry ? stuck() : recent ? [] : current;
     return json({ results: rows, has_more: false });
   }
   const id = req.url.match(/^\/v1\/pages\/(.+)$/)?.[1];
   assert.equal(req.method, 'PATCH');
-  assert.ok(!saved[id], `${id} written twice`);
+  if (saved[id]) {
+    assert.equal(saved[id].Controle.select.name, 'Selector nodig', `${id} written twice`);
+    retried.add(id);
+  }
   saved[id] = body.properties;
   return json({});
 }
@@ -175,12 +187,25 @@ try {
     'presta-out.test': ['Uitverkocht', null],
     'shopify.test': ['OK', 85],
     'shopify-from.test': ['Selector nodig', null],
+    'amazon.test': ['OK', 104.95],
+    'amazon-apex.test': ['OK', 104.95],
+    'amazon-range.test': ['Selector nodig', null],
+    'ski.test': ['OK', 52],
+    'ski-out.test': ['Selector nodig', null],
     'shopware.test': ['OK', 92.5],
   });
   const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
   assert.equal(new Set(history.map((entry) => entry.url)).size, offers.length, 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
+  // After an update, only the offers without a selector are read again, once.
+  await worker.evaluate(() => chrome.storage.local.set({ updatedAt: Date.now() }));
+  await page.click('#check');
+  await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
+  assert.deepEqual([...retried].sort(), Object.keys(found).filter((id) => found[id][0] === 'Selector nodig').sort());
+  await page.click('#check');
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Everything is up to date.');
+
   const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));
   assert.ok(seen.length && seen.every(([, active, title, collapsed]) => !active && title === 'Deal Watch' && collapsed), JSON.stringify(seen));
   console.log(`${seen.length} pages were read in a collapsed group; the group was made ${groups} times.`);

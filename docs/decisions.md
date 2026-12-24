@@ -14,11 +14,15 @@ Many shops publish their price as structured data for search engines, which surv
 
 ## Default selectors per platform, not per shop
 
-`extract.js` knows where the standard themes of WooCommerce, Magento, PrestaShop, Shopify and Shopware put the price, taken from their published templates. One entry covers many shops. They come last, after everything a shop states about itself, and give no price when they find a range or a "from" price. Selectors for one shop belong in Notion, where the agent can repair them without a new version.
+`extract.js` knows where the standard themes of WooCommerce, Magento, PrestaShop, Shopify and Shopware put the price, taken from their published templates, and where Amazon and the skisport.be family put it. One entry covers many shops. They come last, after everything a shop states about itself, and give no price when they find a range or a "from" price. Selectors for one shop belong in Notion, where the agent can repair them without a new version.
+
+## No price library
+
+Looked at on 2026-12-24: PriceGhost, PriceBuddy, Discount Bandit and Mozilla's Price Wise. The first three are servers, and none has rules for the outdoor shops followed here. Price Wise scores a rendered page with a model trained on dollar prices, and has been unmaintained since 2019. PriceGhost and Discount Bandit did confirm where Amazon puts its price. No code was copied.
 
 ## Never guess
 
-Several different prices, a "from" price, another currency, or a price under half or over double the known one are not saved as the price. A missed deal comes back in the agent's list; a wrong price would hide in the report.
+A page that names its colours counts with the cheapest colour in stock, and says which. Several other prices, a "from" price, another currency, or a price under half or over double the known one are not saved as the price. A missed deal comes back in the agent's list; a wrong price would hide in the report.
 
 ## Download first, tab second
 

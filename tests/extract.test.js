@@ -56,6 +56,18 @@ test('different prices for one size are not guessed', () => {
   assert.equal(read({ '@type': 'Product', offers: [offer(50), offer(60)] }).status, 'ambiguous');
 });
 
+test('the cheapest colour counts, when the page names the colours', () => {
+  const page = (first, second) => ({ '@type': 'ProductGroup', hasVariant: [{ '@type': 'Product', ...first }, { '@type': 'Product', ...second }] });
+  const red = { color: 'Red', offers: offer(70, { url: '/x-ultra?aid=1&amp;' }) };
+  assert.partialDeepStrictEqual(read(page(red, { color: 'Blue', offers: offer(65) })), { status: 'ok', price: 65, color: 'Blue' });
+  assert.partialDeepStrictEqual(read(page(red, { color: 'Blue', offers: offer(65, { availability: 'OutOfStock' }) })), { status: 'ok', price: 70 });
+  assert.equal(read(page(red, { offers: offer(65) })).status, 'ambiguous');
+  assert.equal(read(page(red, { color: 'Blue', offers: offer(65) }), '42').status, 'ambiguous');
+  assert.partialDeepStrictEqual(read(page({ ...red, size: '42' }, { color: 'Blue', size: '42', offers: offer(65) }), '42'), { status: 'ok', price: 65, color: 'Blue', sizeSeen: true });
+  const offers = jsonLdOffers([JSON.stringify(page(red, { color: 'Blue', offers: offer(65) }))], URL_);
+  assert.equal(choose(offers, [], 'https://shop.be/x-ultra?aid=1').price, 70);
+});
+
 test('the offer of the exact address wins over other colours', () => {
   const page = { '@type': 'Product', offers: [offer(50, { url: '/x-ultra?color=1' }), offer(60, { url: '/x-ultra?color=2' })] };
   assert.partialDeepStrictEqual(read(page), { status: 'ok', price: 50 });

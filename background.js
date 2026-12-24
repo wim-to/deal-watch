@@ -15,7 +15,7 @@ const RULES_MINUTES = 10;
 const COUNT_MINUTES = 10;
 const HISTORY = 30;
 
-const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null });
+const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, history: [], problem: null, lastCheck: null, updatedAt: 0 });
 
 async function schedule() {
   const { token, enabled } = await settings();
@@ -52,12 +52,12 @@ async function showProblem(problem) {
 function run(byHand) {
   return navigator.locks.request('run', { ifAvailable: true }, async (lock) => {
     if (!lock) return { checked: 0, busy: true };
-    const { token, tables, enabled } = await settings();
+    const { token, tables, enabled, updatedAt } = await settings();
     if (!token || (!enabled && !byHand)) return { checked: 0 };
     let checked = 0;
     try {
       await closeLeftoverTabs();
-      const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000));
+      const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000), new Date(updatedAt));
       const batch = pickBatch(due, BATCH, hostKey);
       if (batch.length) {
         const rules = await rulesFor(token, tables, byHand);
@@ -151,7 +151,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) return run(false);
 });
-chrome.runtime.onInstalled.addListener(schedule);
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // A new version may read shops the old one couldn't.
+  if (reason === 'update' && (await settings()).token) await chrome.storage.local.set({ updatedAt: Date.now() });
+  await schedule();
+});
 chrome.runtime.onStartup.addListener(schedule);
 // The Notion key is for the extension's own pages, never for scripts in a shop's page.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });

@@ -13,7 +13,7 @@ A Chrome extension that rereads the prices of the offers in a Notion database an
 ## What it does
 
 - Every minute it takes up to ten offers from Notion, each from another shop, that weren't checked in the last 20 hours.
-- It reads the price from the data shops publish for search engines, from the standard layout of WooCommerce, Magento, PrestaShop, Shopify and Shopware, or with a CSS selector the agent saved for that shop.
+- It reads the price from the data shops publish for search engines, from the standard layout of Amazon, WooCommerce, Magento, PrestaShop, Shopify and Shopware, or with a CSS selector the agent saved for that shop.
 - For shoes it follows the wanted sizes: a pair that is sold out in your size counts as sold out, where the shop says so.
 - It never guesses. Several prices, another currency or an unlikely jump are left for the agent to look at.
 - The popup shows the last checks, pauses checking and starts a round by hand, in English, Dutch, French, German, Spanish and Italian.
