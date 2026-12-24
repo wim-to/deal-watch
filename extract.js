@@ -213,6 +213,36 @@
     return { status: 'ok', price: best.price, currency: parseCurrency(best.currency), sizeSeen };
   }
 
+  // --- Shop platforms -------------------------------------------------------
+
+  /**
+   * Where the standard themes of common platforms put the price of the product itself, taken from
+   * their own templates. Many shops keep these class names. `from` marks a "from" price.
+   */
+  const PLATFORMS = [
+    { name: 'woocommerce', price: '.entry-summary p.price .woocommerce-Price-amount:not(del *, .woocommerce-price-suffix *)', soldOut: '.entry-summary p.stock.out-of-stock' },
+    { name: 'magento', price: '.product-info-main .price-box [data-price-type="finalPrice"]', attribute: 'data-price-amount', soldOut: '.product-info-main .stock.unavailable', from: '.product-info-main .normal-price .price-label' },
+    { name: 'prestashop', price: '.product-prices .current-price-value', attribute: 'content', soldOut: '#product-availability .alert-danger' },
+    { name: 'shopify', price: '.product__info-container .price--on-sale .price-item--sale, .product__info-container .price:not(.price--on-sale) .price__regular span.price-item--regular', soldOut: '.product__info-container .price--sold-out' },
+    { name: 'shopware', price: '.product-detail-buy .product-detail-price', soldOut: '.product-detail-buy .delivery-soldout' },
+  ];
+
+  /** A price with nothing but a currency beside it: "From €50" is not the price, in any language. */
+  const bare = (value) => !/\p{L}/u.test(value.replace(/\b(EUR|GBP|USD|PLN|CZK|CHF|SEK|DKK|NOK|HUF|RON|BGN)\b|zł|Kč/gi, ''));
+
+  function platformPrice(doc) {
+    for (const { name, price, attribute, soldOut, from } of PLATFORMS) {
+      const elements = [...doc.querySelectorAll(price)];
+      if (!elements.length) continue;
+      if (soldOut && doc.querySelector(soldOut)) return { status: 'soldout', source: name };
+      const texts = elements.map((el) => el.textContent);
+      const prices = distinct(elements.map((el, i) => (attribute && el.getAttribute(attribute) ? structuredPrice(el.getAttribute(attribute)) : bare(texts[i]) ? parsePrice(texts[i]) : null)));
+      if ((from && doc.querySelector(from)) || prices.length > 1 || !prices[0]) return { status: 'ambiguous', reason: 'platform', source: name };
+      return { status: 'ok', price: Math.round(prices[0] * 100) / 100, currency: parseCurrency(texts.join(' ')), source: name, sizeSeen: false };
+    }
+    return { status: 'none' };
+  }
+
   // --- The page -------------------------------------------------------------
 
   /** Reads "selector" or "selector@attribute". */
@@ -297,7 +327,8 @@
       const found = choose(read(doc), wanted, url);
       if (found.status !== 'none') return { ...found, source };
     }
-    return { status: looksBlocked(doc) ? 'blocked' : 'none' };
+    if (looksBlocked(doc)) return { status: 'blocked' };
+    return platformPrice(doc);
   }
 
   globalThis.DealWatchExtract = { extract, parsePrice, parseCurrency, normalizeSize, parseSizes, sizeFromName, jsonLdOffers, choose };

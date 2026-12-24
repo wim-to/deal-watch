@@ -9,7 +9,7 @@
     "message": "Token de acceso de Notion"
   },
   "tokenHelp": {
-    "message": "Da al token acceso a las bases Deals y Shops. Se queda en este navegador."
+    "message": "Da al token acceso a la base Deals. Se queda en este navegador."
   },
   "createToken": {
     "message": "Crear token"

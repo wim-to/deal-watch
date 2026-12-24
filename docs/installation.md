@@ -5,10 +5,10 @@ For Chrome on a computer. Edge and Brave work the same way.
 ## 1. Make a Notion token
 
 1. Open [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and create an internal integration for your workspace. It only needs to read and update content.
-2. Give it access to the databases **Deals** and **Shops**: in the integration's access settings, or on each database under **•••** → **Connections**.
+2. Give it access to the database **Deals**: in the integration's access settings, or on the database under **•••** → **Connections**.
 3. Copy the token.
 
-Treat the token like a password: whoever has it can read and change those databases.
+Treat the token like a password: whoever has it can read and change that database.
 
 ## 2. Load the extension
 
@@ -17,7 +17,7 @@ Treat the token like a password: whoever has it can read and change those databa
 3. Click **Load unpacked** and choose the folder with `manifest.json`.
 4. Pin **Deal Watch**, click it, paste the token and click **Connect to Notion**.
 
-The first round starts within a minute. About 90 offers an hour is the most it checks, so a list of 380 takes four to five hours or more the first time, depending on how many offers come from the same shop.
+The first round starts within a minute. A list of 380 offers takes about 40 minutes at best the first time, and longer when many offers come from the same shop or need a tab. You can close the browser or the laptop at any moment; it continues where it was.
 
 ## Updating
 
