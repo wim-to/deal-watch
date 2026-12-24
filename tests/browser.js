@@ -49,6 +49,10 @@ const SHOPS = {
   'amazon-range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
   'ski.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span><del>€ 65</del></div><form class="pdp-form"><input type="radio" class="pdp-size-input"></form><span class="pdp-card-price">€ 10</span>',
   'ski-out.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span></div><form class="pdp-form"><input type="radio" class="pdp-size-input" disabled></form>',
+  // An image that never arrives, and a price written by a script.
+  'slow.test': () => '<div class="now"></div><img src="/hang"><script>setTimeout(() => (document.querySelector(".now").textContent = "€ 88,00"), 300)</script>',
+  // A page that never ends.
+  'stuck.test': () => ({ body: '<!DOCTYPE html><title>Product</title><p>Loading', open: true }),
   'shopware.test': () => '<div class="product-detail-buy"><p class="product-detail-price with-list-price">92,50 €*</p><span class="product-detail-list-price-wrapper"><span class="list-price-price">130,00 €</span></span></div>',
 };
 
@@ -71,7 +75,7 @@ const shop = (host, price) => ({ id: host, properties: { Domein: { title: text(h
 const tables = {
   offers: ['Aanbiedingen', offers],
   products: ['Producten', [product('shoe', '42, 42 2/3'), product('bag', '')]],
-  shops: ['Shops', [shop('selector.test', '.now'), shop('script.test', '.now')]],
+  shops: ['Shops', [shop('selector.test', '.now'), shop('slow.test', '.now'), shop('script.test', '.now')]],
 };
 const saved = {};
 const retried = new Set();
@@ -109,8 +113,11 @@ const server = https.createServer({ key: fs.readFileSync(`${work}/key.pem`), cer
   for await (const chunk of req) raw += chunk;
   const host = req.headers.host.replace(/^www\./, '');
   const answer = host === 'api.notion.com' ? notion(req, raw && JSON.parse(raw)) : req.url === '/p/1' && SHOPS[host]?.(req);
-  const { code = 200, type = 'text/html; charset=utf-8', body } = typeof answer === 'string' ? { body: `<!DOCTYPE html><title>Product</title>${answer}` } : answer || { code: 404, body: '' };
-  res.writeHead(code, { 'Content-Type': type }).end(body);
+  if (req.url === '/hang') return;
+  const { code = 200, open, type = 'text/html; charset=utf-8', body } = typeof answer === 'string' ? { body: `<!DOCTYPE html><title>Product</title>${answer}` } : answer || { code: 404, body: '' };
+  res.writeHead(code, { 'Content-Type': type });
+  if (open) res.write(body);
+  else res.end(body);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
@@ -198,6 +205,8 @@ try {
     'amazon-range.test': ['Selector nodig', null],
     'ski.test': ['OK', 52],
     'ski-out.test': ['Selector nodig', null],
+    'slow.test': ['OK', 88],
+    'stuck.test': ['Te controleren', null],
     'shopware.test': ['OK', 92.5],
   });
   const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
@@ -225,5 +234,6 @@ try {
 } finally {
   await context.close();
   server.close();
+  server.closeAllConnections();
   fs.rmSync(work, { recursive: true, force: true });
 }
