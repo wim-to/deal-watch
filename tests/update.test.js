@@ -39,9 +39,16 @@ test('other currencies are not written as euros', () => {
 });
 
 test('notes on stock and size', () => {
-  assert.equal(decide({ ...offer, status: STATUS.soldOut }, ok(100, { sizeSeen: true }), true).detail, 'Weer op voorraad.');
+  const day = (n) => new Date(Date.UTC(2026, 0, n));
+  const back = decide({ ...offer, status: STATUS.soldOut }, ok(100, { sizeSeen: true }), true, day(3)).detail;
+  assert.equal(back, 'Weer op voorraad sinds 2026-01-03.');
+  // Stays for a week, however often the price is read in between.
+  assert.equal(decide({ ...offer, status: STATUS.ok, detail: back }, ok(100), false, day(8)).detail, back);
+  assert.equal(decide({ ...offer, status: STATUS.ok, detail: back }, ok(100), false, day(12)).detail, '');
   assert.equal(decide(offer, ok(100), true).detail, 'Maat niet gecontroleerd.');
   assert.equal(decide(offer, ok(100, { color: 'Black' }), false).detail, 'Goedkoopste kleur: Black.');
+  // Notion refuses very long texts.
+  assert.ok(decide(offer, ok(100, { color: 'x'.repeat(5000) }), false).detail.length < 200);
 });
 
 test('every other result has a status and leaves the price alone', () => {

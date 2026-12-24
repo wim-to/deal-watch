@@ -26,6 +26,9 @@ test('currencies', () => {
 });
 
 test('sizes in every notation', () => {
+  assert.deepEqual(parseSizes('42 / 42 2/3'), ['42', '42 2/3']);
+  assert.deepEqual(parseSizes('Maat 42 en 43'), ['42', '43']);
+  assert.equal(normalizeSize('42 2/3 EU'), '42 2/3');
   const cases = { 42: '42', '42 2/3': '42 2/3', '42⅔': '42 2/3', '42.7': '42 2/3', '42,5': '42.5', 'EU 42 2/3 / UK 8.5': '42 2/3', 'UK 8': null, 'US 42': null, '10': null, 'One size': null };
   for (const [text, size] of Object.entries(cases)) assert.equal(normalizeSize(text), size, text);
   assert.deepEqual(parseSizes('42, 42 2/3'), ['42', '42 2/3']);
@@ -85,4 +88,53 @@ test('the old price in a price specification is ignored', () => {
 
 test('broken data and recommended products are ignored', () => {
   assert.equal(choose(jsonLdOffers(['{oops', JSON.stringify({ '@type': 'ItemList', itemListElement: [{ item: { '@type': 'Product', offers: offer(5) } }] })], URL_), [], URL_).status, 'none');
+});
+
+test('of several products only the one of this page counts', () => {
+  const own = { '@type': 'Product', name: 'X Ultra 360', offers: offer(100, { availability: 'OutOfStock' }) };
+  const other = { '@type': 'Product', name: 'Trailblazer', offers: offer(90, { availability: 'InStock' }) };
+  const page = (heading) => choose(jsonLdOffers([JSON.stringify([own, other])], URL_, heading), [], URL_);
+  assert.equal(page('X  Ultra 360').status, 'soldout');
+  assert.partialDeepStrictEqual(page('Iets anders'), { status: 'ambiguous', reason: 'products' });
+  // One shoe, with a product per size.
+  const shoe = (size, price) => ({ '@type': 'Product', name: `X Ultra 360 - ${size}`, offers: offer(price) });
+  assert.partialDeepStrictEqual(read([shoe('41', 90), shoe('42', 95)], '42'), { status: 'ok', price: 95, sizeSeen: true });
+});
+
+test('sizes listed on one offer', () => {
+  const page = (size) => ({ '@type': 'Product', size, offers: offer(90, { availability: 'InStock' }) });
+  assert.partialDeepStrictEqual(read(page(['41', '42', '43']), '42'), { status: 'ok', price: 90, sizeSeen: false });
+  assert.partialDeepStrictEqual(read(page(['40', '41']), '42'), { status: 'soldout', reason: 'size' });
+  // Only the size that happens to be selected.
+  assert.partialDeepStrictEqual(read(page('41'), '42'), { status: 'ok', sizeSeen: false });
+});
+
+test('another wanted size counts when the one in the address is sold out', () => {
+  const variant = (size, stock, url, color) => ({ '@type': 'Product', size, color, offers: offer(90, { availability: stock, url }) });
+  const page = (color) => ({ '@type': 'ProductGroup', hasVariant: [variant('42', 'OutOfStock', URL_, 'Black'), variant('42 2/3', 'InStock', 'https://shop.be/x-ultra?color=9', color)] });
+  assert.equal(read(page('Black'), '42, 42 2/3').status, 'ok');
+  assert.equal(read(page('Red'), '42, 42 2/3').status, 'soldout');
+});
+
+test('sold out in other words', () => {
+  for (const availability of ['Out of stock', 'out_of_stock', 'oos', 'http://schema.org/SoldOut']) {
+    assert.equal(read({ '@type': 'Product', offers: offer(90, { availability }) }).status, 'soldout', availability);
+  }
+});
+
+test('currencies that are not euros are never taken for euros', () => {
+  const cases = { CAD: 'CAD', try: 'TRY', '120 kr': 'kr', 'Fr. 120': 'CHF', '89.95GBP': 'GBP', '89,95EUR': 'EUR', 'A$ 20': 'USD', 89: null };
+  for (const [text, currency] of Object.entries(cases)) assert.equal(parseCurrency(text), currency, text);
+});
+
+test('a lowest or member price is not the price', () => {
+  const lowest = { '@type': 'Product', offers: { '@type': 'AggregateOffer', lowPrice: 80, priceCurrency: 'EUR' } };
+  assert.equal(read(lowest, '42').status, 'ambiguous');
+  assert.equal(read(lowest).status, 'ok');
+  const member = { price: 80, validForMemberTier: { '@type': 'MemberProgramTier' } };
+  assert.equal(read({ '@type': 'Product', offers: { '@type': 'Offer', priceSpecification: member } }).status, 'none');
+});
+
+test('holes in the data', () => {
+  assert.partialDeepStrictEqual(read({ '@type': 'Product', hasVariant: [null], offers: [null, offer(50)] }), { status: 'ok', price: 50 });
 });

@@ -38,15 +38,36 @@
     return parsePrice(text);
   }
 
+  const CODES = /(?<!\p{L})(EUR|GBP|USD|PLN|CZK|CHF|SEK|DKK|NOK|HUF|RON|BGN|CAD|AUD|NZD|TRY|JPY|CNY|ISK)(?!\p{L})/iu;
+
+  /** The currency a text names; null when it names none, which counts as euros. */
   function parseCurrency(text) {
-    const s = String(text ?? '');
-    if (/€|\bEUR\b/i.test(s)) return 'EUR';
-    if (/£|\bGBP\b/i.test(s)) return 'GBP';
-    if (/\$|\bUSD\b/i.test(s)) return 'USD';
-    if (/zł|\bPLN\b/i.test(s)) return 'PLN';
-    if (/Kč|\bCZK\b/i.test(s)) return 'CZK';
-    if (/\b(CHF|SEK|DKK|NOK|HUF|RON|BGN)\b/i.test(s)) return s.match(/\b(CHF|SEK|DKK|NOK|HUF|RON|BGN)\b/i)[1].toUpperCase();
+    const s = String(text ?? '').trim();
+    if (/^[a-z]{3}$/i.test(s)) return s.toUpperCase();
+    if (/€/.test(s)) return 'EUR';
+    const code = s.match(CODES);
+    if (code) return code[1].toUpperCase();
+    if (/£/.test(s)) return 'GBP';
+    if (/\$/.test(s)) return 'USD';
+    if (/zł/i.test(s)) return 'PLN';
+    if (/Kč/i.test(s)) return 'CZK';
+    if (/₺/.test(s)) return 'TRY';
+    if (/(?<!\p{L})Fr\./iu.test(s)) return 'CHF';
+    if (/(?<!\p{L})kr(?!\p{L})/iu.test(s)) return 'kr';
     return null;
+  }
+
+  /** The text of an element, with cents in their own element kept apart: 49<sup>95</sup> is "49 95". */
+  function textOf(el) {
+    let text = '';
+    const walk = (node) => {
+      if (node.nodeType === 3) {
+        if (/\d\s*$/.test(text) && !/[.,]\d*\s*$/.test(text) && /^\s*\d{2}(?!\d)/.test(node.data)) text += ' ';
+        text += node.data;
+      } else for (const child of node.childNodes) walk(child);
+    };
+    walk(el);
+    return text;
   }
 
   // --- Sizes ----------------------------------------------------------------
@@ -54,7 +75,7 @@
   /** "EU 42⅔", "42.7" and "42 2/3" all become "42 2/3"; null when it isn't an EU shoe size. */
   function normalizeSize(value) {
     let s = String(value ?? '').toLowerCase().replace(/\s*⅔/g, ' 2/3').replace(/\s*⅓/g, ' 1/3').replace(/\s*½/g, '.5');
-    const eu = s.match(/\beur?\b[\s:.]*(\d{2}(?:\s\d\/\d|[.,]\d+)?)/);
+    const eu = s.match(/\beur?\b[\s:.]*(\d{2}(?:\s\d\/\d|[.,]\d+)?)/) ?? s.match(/(?<![\d.,/])(\d{2}(?:\s\d\/\d|[.,]\d+)?)\s*eur?\b/);
     if (eu) s = eu[1];
     else if (/\b(uk|us|cm)\b/.test(s)) return null;
     const m = s.trim().match(/^(\d{2})(?:\s(\d)\/(\d)|[.,](\d+))?$/);
@@ -66,7 +87,9 @@
     return `${m[1]} 2/3`;
   }
 
-  const parseSizes = (text) => distinct(String(text ?? '').split(/[,;]\s*(?=\D*\d{2})/).map(normalizeSize).filter(Boolean));
+  /** Wanted sizes, as someone types them: "42, 42 2/3", "Maat 42 en 43". */
+  const parseSizes = (text) =>
+    distinct(String(text ?? '').split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
 
   /** A size at the end of a variant's name: "X Ultra 360 - 42 2/3" or "…, EU 42". */
   function sizeFromName(name) {
@@ -81,31 +104,27 @@
   const isType = (node, pattern) => list(node?.['@type']).some((type) => pattern.test(String(type)));
 
   function availability(value) {
-    const s = String(text(value) ?? value?.['@id'] ?? '');
-    if (/OutOfStock|SoldOut|Discontinued|InStoreOnly/i.test(s)) return false;
+    const s = String(text(value) ?? value?.['@id'] ?? '').replace(/[\s_-]+/g, '');
+    if (/OutOfStock|SoldOut|Discontinued|InStoreOnly|^oos$|^(not|un)available$/i.test(s)) return false;
     if (/InStock|LimitedAvailability|OnlineOnly|PreOrder|PreSale|BackOrder|MadeToOrder/i.test(s)) return true;
     return null;
   }
 
-  function sizeOf(node) {
-    for (const size of list(node?.size)) {
-      const found = normalizeSize(text(size));
-      if (found) return found;
-    }
-    for (const property of list(node?.additionalProperty)) {
-      if (/size|maat|taille|größe|groesse|talla|taglia/i.test(String(property?.name ?? ''))) {
-        const found = normalizeSize(text(property.value));
-        if (found) return found;
-      }
-    }
-    return sizeFromName(node?.name);
+  /** Every size a product or offer names; some shops list all of them on one offer. */
+  function sizesOf(node) {
+    const named = list(node?.additionalProperty).filter((property) => /size|maat|taille|größe|groesse|talla|taglia/i.test(String(property?.name ?? '')));
+    const values = [...list(node?.size), ...named.flatMap((property) => list(property.value))];
+    const found = distinct(values.map((value) => normalizeSize(text(value))).filter(Boolean));
+    if (found.length) return found;
+    const own = sizeFromName(node?.name);
+    return own ? [own] : [];
   }
 
   function offerPrice(offer) {
     const direct = structuredPrice(offer.price);
     if (direct) return { price: direct, currency: offer.priceCurrency };
     const specs = list(offer.priceSpecification).filter(
-      (spec) => !/ListPrice|Strikethrough|SRP|RegularPrice/i.test(String(spec?.priceType ?? '')) && structuredPrice(spec?.price),
+      (spec) => !spec?.validForMemberTier && !/ListPrice|Strikethrough|SRP|RegularPrice/i.test(String(spec?.priceType ?? '')) && structuredPrice(spec?.price),
     );
     const prices = distinct(specs.map((spec) => structuredPrice(spec.price)));
     if (prices.length === 1) return { price: prices[0], currency: specs[0].priceCurrency ?? offer.priceCurrency };
@@ -114,6 +133,7 @@
 
   function offersOf(product, inheritedUrl) {
     const found = [];
+    if (!product || typeof product !== 'object') return found;
     for (const offer of list(product.offers)) {
       const inner = list(offer?.offers);
       if (inner.length) {
@@ -122,7 +142,7 @@
       }
       if (!offer || typeof offer !== 'object') continue;
       const base = {
-        size: sizeOf(offer) ?? sizeOf(offer.itemOffered) ?? sizeOf(product),
+        sizes: [sizesOf(offer), sizesOf(offer.itemOffered), sizesOf(product)].find((sizes) => sizes.length) ?? [],
         url: String(offer.url ?? product.url ?? inheritedUrl ?? '').replace(/&amp;/g, '&') || null,
         color: String(text(list(offer.color ?? product.color)[0]) ?? '').trim() || null,
         available: availability(offer.availability),
@@ -131,18 +151,29 @@
         const low = structuredPrice(offer.lowPrice ?? offer.price);
         const high = structuredPrice(offer.highPrice);
         const range = high ? low !== high : Number(offer.offerCount) > 1;
-        found.push({ ...base, price: low, range: Boolean(low && range), currency: offer.priceCurrency ?? null });
+        // Only a lowest price: exact for a single article, a "from" price once there are sizes.
+        const from = !high && offer.price == null && offer.offerCount == null;
+        found.push({ ...base, price: low, range: Boolean(low && range), from: Boolean(low && from), currency: offer.priceCurrency ?? null });
       } else {
         const { price, currency } = offerPrice(offer);
         found.push({ ...base, price, range: false, currency: currency ?? null });
       }
     }
-    for (const variant of list(product.hasVariant)) found.push(...offersOf(variant, product.url ?? inheritedUrl));
+    for (const variant of list(product.hasVariant)) found.push(...offersOf(variant, product.url ?? inheritedUrl).map((offer) => ({ ...offer, listed: true })));
     return found;
   }
 
-  /** Every offer in the page's JSON-LD. Products inside lists ("others also bought") don't count. */
-  function jsonLdOffers(blocks, pageUrl) {
+  const plainName = (name) => String(text(name) ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  /** The product's name without a size at the end, so that its variants share one name. */
+  const familyName = (product) => plainName(sizeFromName(product.name) ? String(product.name).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name);
+
+  /**
+   * Every offer in the page's JSON-LD. Products inside lists ("others also bought") don't count.
+   * With several products, only the one of this page does: by address, by name, or by the heading.
+   * When that can't be told, the offers are marked `foreign`.
+   */
+  function jsonLdOffers(blocks, pageUrl, heading = '') {
     const products = [];
     const visit = (node) => {
       if (Array.isArray(node)) return node.forEach(visit);
@@ -163,6 +194,12 @@
       const own = products.filter((product) => samePage(product.url ?? product['@id'] ?? list(product.offers)[0]?.url, pageUrl, false));
       if (own.length) chosen = own;
     }
+    const sold = chosen.filter((product) => offersOf(product).length);
+    if (distinct(sold.map(familyName)).length > 1) {
+      const titled = sold.filter((product) => plainName(heading) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading)));
+      if (!titled.length) return sold.flatMap((product) => offersOf(product)).map((offer) => ({ ...offer, foreign: true }));
+      chosen = titled;
+    }
     return chosen.flatMap((product) => offersOf(product));
   }
 
@@ -180,32 +217,41 @@
   /** The offer to follow: the wanted size, in stock, at one price. */
   function choose(offers, wanted, pageUrl) {
     if (!offers.length) return { status: 'none' };
+    if (offers.some((offer) => offer.foreign)) return { status: 'ambiguous', reason: 'products' };
     let pool = offers;
     let sizeSeen = false;
-    if (wanted.length && offers.some((offer) => offer.size)) {
-      const matching = offers.filter((offer) => wanted.includes(offer.size));
-      const unknown = offers.filter((offer) => !offer.size);
+    const sizesOfOffer = (offer) => offer.sizes ?? [];
+    if (wanted.length && offers.some((offer) => sizesOfOffer(offer).length)) {
+      const matching = offers.filter((offer) => sizesOfOffer(offer).some((size) => wanted.includes(size)));
+      const unknown = offers.filter((offer) => !sizesOfOffer(offer).length);
       if (matching.length) {
         pool = matching;
-        sizeSeen = true;
-      } else if (!unknown.length) {
-        return { status: 'soldout', reason: 'size' };
-      } else {
+        // One offer for a list of sizes doesn't say whether this size is in stock.
+        sizeSeen = matching.every((offer) => sizesOfOffer(offer).length === 1);
+      } else if (unknown.length) {
         pool = unknown;
+      } else if (offers.some((offer) => offer.listed) || distinct(offers.flatMap(sizesOfOffer)).length > 1) {
+        return { status: 'soldout', reason: 'size' };
       }
+      // A single other size is the one that happens to be selected, not the whole list.
     }
     const exact = pool.filter((offer) => samePage(offer.url, pageUrl, true));
-    if (exact.length) pool = exact;
+    if (exact.some((offer) => offer.available !== false) || (exact.length && !sizeSeen)) pool = exact;
+    // The address is of a wanted size that is sold out; another wanted size in that colour counts too.
+    else if (exact.length) pool = pool.filter((offer) => exact.some(({ color }) => color === offer.color));
     const buyable = pool.filter((offer) => offer.available !== false);
     if (!buyable.length) return { status: 'soldout', sizeSeen };
     const priced = buyable.filter((offer) => offer.price);
     if (!priced.length) return { status: 'none' };
-    if (priced.some((offer) => offer.range)) return { status: 'ambiguous', reason: 'range' };
+    if (priced.some((offer) => offer.range || (offer.from && wanted.length))) return { status: 'ambiguous', reason: 'range' };
 
     // Different prices are fine between two wanted sizes, and between colours the page names: then
     // the cheapest counts. Anything else may be a seller or an unwanted size.
     const bySize = new Map();
-    for (const offer of priced) bySize.set(offer.size, [...(bySize.get(offer.size) || []), offer.price]);
+    for (const offer of priced) {
+      const size = sizesOfOffer(offer).join();
+      bySize.set(size, [...(bySize.get(size) || []), offer.price]);
+    }
     const mixed = [...bySize.values()].some((prices) => distinct(prices).length > 1);
     const several = mixed || (!sizeSeen && distinct(priced.map((offer) => offer.price)).length > 1);
     const byColor = priced.every((offer) => offer.color) && (sizeSeen || !wanted.length);
@@ -233,7 +279,7 @@
     { name: 'magento', price: '.product-info-main .price-box [data-price-type="finalPrice"]', attribute: 'data-price-amount', soldOut: '.product-info-main .stock.unavailable', from: '.product-info-main .normal-price .price-label' },
     { name: 'prestashop', price: '.product-prices .current-price-value', attribute: 'content', soldOut: '#product-availability .alert-danger' },
     { name: 'shopify', price: '.product__info-container .price--on-sale .price-item--sale, .product__info-container .price:not(.price--on-sale) .price__regular span.price-item--regular', soldOut: '.product__info-container .price--sold-out' },
-    { name: 'amazon', price: `${AMAZON} .a-price:not(.a-text-price)`, noOffer: `#outOfStock, ${AMAZON_NO_OFFER}`, from: `${AMAZON} .a-price-range` },
+    { name: 'amazon', host: /(^|\.)amazon\./, price: `${AMAZON} .a-price:not(.a-text-price)`, noOffer: `#outOfStock, ${AMAZON_NO_OFFER}`, from: `${AMAZON} .a-price-range` },
     // skisport.be, aktivwinter.be and their sister shops.
     { name: 'aktivcdn', price: '.pdp-price .pdp-price-now', buyable: '.pdp-form .pdp-size-input:not([disabled])' },
     { name: 'shopware', price: '.product-detail-buy .product-detail-price', soldOut: '.product-detail-buy .delivery-soldout' },
@@ -242,14 +288,16 @@
   /** A price with nothing but a currency beside it: "From €50" is not the price, in any language. */
   const bare = (value) => !/\p{L}/u.test(value.replace(/\b(EUR|GBP|USD|PLN|CZK|CHF|SEK|DKK|NOK|HUF|RON|BGN)\b|zł|Kč/gi, ''));
 
-  function platformPrice(doc) {
-    for (const { name, price, attribute, soldOut, noOffer, from, buyable } of PLATFORMS) {
+  function platformPrice(doc, url) {
+    const { hostname } = new URL(url);
+    for (const { name, host, price, attribute, soldOut, noOffer, from, buyable } of PLATFORMS) {
+      if (host && !host.test(hostname)) continue;
       // These pages show no price at all.
       if (noOffer && doc.querySelector(noOffer)) return { status: 'soldout', source: name };
       const elements = [...doc.querySelectorAll(price)];
       if (!elements.length) continue;
       if (soldOut && doc.querySelector(soldOut)) return { status: 'soldout', source: name };
-      const texts = elements.map((el) => el.textContent);
+      const texts = elements.map(textOf);
       const prices = distinct(elements.map((el, i) => (attribute && el.getAttribute(attribute) ? structuredPrice(el.getAttribute(attribute)) : bare(texts[i]) ? parsePrice(texts[i]) : null)));
       if ((from && doc.querySelector(from)) || (buyable && !doc.querySelector(buyable)) || prices.length > 1 || !prices[0]) return { status: 'ambiguous', reason: 'platform', source: name };
       return { status: 'ok', price: Math.round(prices[0] * 100) / 100, currency: parseCurrency(texts.join(' ')), source: name, sizeSeen: false };
@@ -269,24 +317,29 @@
       return { status: 'selector', reason: 'invalid' };
     }
     if (!elements.length) return { status: 'selector', reason: 'missing' };
-    const texts = elements.map((el) => (at ? el.getAttribute(at[2]) : el.textContent));
-    const prices = distinct(texts.map(parsePrice).filter(Boolean));
+    const texts = elements.map((el) => (at ? el.getAttribute(at[2]) : textOf(el)));
+    const prices = distinct(texts.map(at ? structuredPrice : parsePrice).filter(Boolean));
     if (!prices.length) return { status: 'selector', reason: 'noprice' };
     if (prices.length > 1) return { status: 'selector', reason: 'several' };
     return { status: 'ok', price: prices[0], currency: parseCurrency(texts.join(' ')) };
   }
 
   function microdata(doc) {
-    const product = doc.querySelector('[itemtype*="schema.org/Product"]');
-    if (!product) return [];
-    const own = (el) => el.closest('[itemtype*="schema.org/Product"]') === product;
+    const PRODUCT = '[itemtype*="schema.org/Product"]';
+    const products = [...doc.querySelectorAll(PRODUCT)].filter((el) => !el.parentElement?.closest(PRODUCT));
+    // A row of other products can come first; the page's own product holds the heading.
+    const product = products.length > 1 ? products.find((el) => el.querySelector('h1')) : products[0];
+    if (!product) return products.length ? [{ price: null, foreign: true }] : [];
+    const own = (el) => el.closest(PRODUCT) === product;
     const read = (el) => el && (el.getAttribute('content') ?? el.getAttribute('href') ?? el.textContent);
-    const first = (name) => [...product.querySelectorAll(`[itemprop="${name}"]`)].find(own);
+    const first = (el, name) => {
+      const offer = el.closest('[itemtype*="Offer"]');
+      return offer?.querySelector(`[itemprop="${name}"]`) ?? [...product.querySelectorAll(`[itemprop="${name}"]`)].find((other) => own(other) && !other.closest('[itemtype*="Offer"]'));
+    };
     return [...product.querySelectorAll('[itemprop="price"]')].filter(own).map((el) => ({
       price: structuredPrice(read(el)),
-      currency: read(first('priceCurrency')) ?? null,
-      available: availability(read(first('availability'))),
-      size: null,
+      currency: read(first(el, 'priceCurrency')) ?? null,
+      available: availability(read(first(el, 'availability'))),
       range: false,
       url: null,
     }));
@@ -300,15 +353,14 @@
     return [{
       price,
       currency: meta('product:sale_price:currency') ?? meta('product:price:currency') ?? meta('og:price:currency') ?? null,
-      available: /out ?of ?stock|oos/i.test(stock) ? false : null,
-      size: null,
+      available: availability(stock),
       range: false,
       url: null,
     }];
   }
 
   const looksBlocked = (doc) =>
-    /just a moment|access denied|attention required|captcha|robot|are you (a )?human|pardon our interruption|security check/i.test(doc.title || '') ||
+    /just a moment|access denied|attention required|captcha|robot check|not a robot|are you (a )?(human|robot)|pardon our interruption|security check/i.test(doc.title || '') ||
     Boolean(doc.querySelector('form[action*="validateCaptcha"], #challenge-form, #challenge-running, iframe[src*="captcha-delivery"]'));
 
   /**
@@ -320,7 +372,8 @@
   function extract(doc, { url, sizes = '', rule = {} }) {
     const wanted = parseSizes(sizes);
     const blocks = [...doc.querySelectorAll('script[type="application/ld+json" i]')].map((el) => el.textContent);
-    const structured = { ...choose(jsonLdOffers(blocks, url), wanted, url), source: 'json-ld' };
+    const heading = textOf(doc.querySelector('h1') ?? doc.createElement('p'));
+    const structured = { ...choose(jsonLdOffers(blocks, url, heading), wanted, url), source: 'json-ld' };
 
     if (rule.soldOut) {
       try {
@@ -330,19 +383,26 @@
       }
     }
     if (rule.price) {
-      // The shop's own data still knows best whether the wanted size can be bought.
-      if (structured.status === 'soldout') return structured;
+      // The shop's own data still knows best whether the wanted size can be bought. For the rest, a
+      // sold-out selector in Shops goes first, so that wrong data can be repaired there.
+      if (structured.status === 'soldout' && (!rule.soldOut || structured.sizeSeen || structured.reason === 'size')) return structured;
       const read = readSelector(doc, rule.price);
       if (read.status !== 'ok' && looksBlocked(doc)) return { status: 'blocked' };
       return { ...read, source: 'selector', sizeSeen: Boolean(structured.sizeSeen) };
     }
-    if (structured.status !== 'none') return structured;
+    // Several products, and no telling which one is this page's: another source may know.
+    let unclear = null;
+    if (structured.reason === 'products') unclear = structured;
+    else if (structured.status !== 'none') return structured;
     for (const [source, read] of [['microdata', microdata], ['meta', metaOffers]]) {
       const found = choose(read(doc), wanted, url);
-      if (found.status !== 'none') return { ...found, source };
+      if (found.reason === 'products') unclear ??= { ...found, source };
+      else if (found.status !== 'none') return { ...found, source };
     }
+    const found = platformPrice(doc, url);
+    if (found.status !== 'none') return found;
     if (looksBlocked(doc)) return { status: 'blocked' };
-    return platformPrice(doc);
+    return unclear ?? found;
   }
 
   globalThis.DealWatchExtract = { extract, parsePrice, parseCurrency, normalizeSize, parseSizes, sizeFromName, jsonLdOffers, choose };

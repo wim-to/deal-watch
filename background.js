@@ -16,6 +16,8 @@ const EVERY_HOURS = 24;
 const RULES_MINUTES = 10;
 const COUNT_MINUTES = 10;
 const HISTORY = 30;
+/** An offer that couldn't be read or saved is left alone this long, so it can't hold up the others. */
+const SKIP_MINUTES = 30;
 
 const settings = () => chrome.storage.local.get({ token: '', tables: null, enabled: true, every: EVERY_HOURS, history: [], problem: null, lastCheck: null, updatedAt: 0 });
 
@@ -29,12 +31,15 @@ async function schedule() {
   if ((await chrome.alarms.get(ALARM))?.periodInMinutes !== EVERY_MINUTES) await chrome.alarms.create(ALARM, { delayInMinutes: 0.5, periodInMinutes: EVERY_MINUTES });
 }
 
+/** False once the user signed out: then nothing of the old account may be stored. */
+const signedIn = async (token) => (await settings()).token === token;
+
 /** Product sizes and shop selectors, kept for a few minutes to spare Notion. */
 async function rulesFor(token, tables, fresh) {
   const { rules } = await chrome.storage.session.get('rules');
   if (!fresh && rules && Date.now() - rules.at < RULES_MINUTES * 60000) return rules;
   const read = { ...(await readRules(token, tables)), at: Date.now() };
-  await chrome.storage.session.set({ rules: read });
+  if (await signedIn(token)) await chrome.storage.session.set({ rules: read });
   return read;
 }
 
@@ -45,12 +50,11 @@ const freshSince = (every) => new Date(Date.now() - every * 3600000 * (5 / 6));
 async function countLeft(token, tables, since, updatedAt, due, fresh) {
   const { left } = await chrome.storage.local.get('left');
   let count = 0;
-  if (due.length) {
+  if (due.length || Object.keys(await skipped()).length) {
     if (!fresh && left?.count && Date.now() - left.at < COUNT_MINUTES * 60000) return;
     count = await countDue(token, tables.offers.id, since, updatedAt);
   }
-  // Signed out meanwhile: leave nothing behind.
-  if ((await settings()).token === token) await chrome.storage.local.set({ left: { count, at: Date.now() } });
+  if (await signedIn(token)) await chrome.storage.local.set({ left: { count, at: Date.now() } });
 }
 
 async function showProblem(problem) {
@@ -65,6 +69,14 @@ async function restingShops() {
   return Object.fromEntries(Object.entries(visits).filter(([, at]) => Date.now() - at < REST_SECONDS * 1000));
 }
 
+/** Offers left alone for a while, with the time. */
+async function skipped() {
+  const { skips = {} } = await chrome.storage.session.get('skips');
+  return Object.fromEntries(Object.entries(skips).filter(([, at]) => Date.now() - at < SKIP_MINUTES * 60000));
+}
+
+const skip = (offer) => navigator.locks.request('skips', async () => chrome.storage.session.set({ skips: { ...(await skipped()), [offer.id]: Date.now() } }));
+
 /** One batch. Never two at once: a second call returns while the first is busy. */
 function run(byHand, first = false) {
   return navigator.locks.request('run', { ifAvailable: true }, async (lock) => {
@@ -76,20 +88,30 @@ function run(byHand, first = false) {
     let checked = 0;
     try {
       await closeLeftoverTabs();
-      const due = await dueOffers(token, tables.offers.id, since, updated);
       const visits = await restingShops();
-      const batch = pickBatch(due, BATCH, hostKey, Object.keys(visits));
-      if (due.length && !batch.length) return { checked: 0, more: true };
+      const skips = await skipped();
+      const pick = (offers) => pickBatch(offers.filter(({ id }) => !skips[id]), BATCH, hostKey, Object.keys(visits));
+      const due = (await dueOffers(token, tables.offers.id, since, updated, (offers) => pick(offers).length === BATCH)).filter(({ id }) => !skips[id]);
+      const batch = pick(due);
+      if (due.length && !batch.length) return { checked: 0, more: true, rest: Math.min(...Object.values(visits)) + REST_SECONDS * 1000 - Date.now() };
       await chrome.storage.session.set({ visits: { ...visits, ...Object.fromEntries(batch.map(({ url }) => [hostKey(url), Date.now()])) } });
       await countLeft(token, tables, since, updated, due, first);
       if (batch.length) {
         const rules = await rulesFor(token, tables, first);
         let stopped = false;
+        let refused = null;
         const next = async () => {
           while (batch.length && !stopped) {
             const offer = batch.shift();
             const sizes = offer.products.map((id) => rules.sizes[id]).filter(Boolean).join(', ');
-            const result = await checkPage(offer.url, sizes, rules.shops[hostKey(offer.url)]);
+            const result = await checkPage(offer.url, sizes, rules.shops[hostKey(offer.url)]).catch((error) => {
+              console.error(offer.url, error);
+              return { status: 'failed' };
+            });
+            if (result.status === 'later') {
+              await skip(offer);
+              continue;
+            }
             // Without a connection every shop is "unreachable", which says nothing about the offer.
             if (result.status === 'unreachable' && !navigator.onLine) throw new NotionError('offline', 'No connection');
             // Signed out or paused meanwhile: stop, and don't write with the old token.
@@ -97,8 +119,15 @@ function run(byHand, first = false) {
             if (current.token !== token || (byHand ? (await work()) !== 'busy' : !current.enabled)) stopped = true;
             if (stopped) return;
             const decision = decide(offer, result, Boolean(sizes));
-            await saveOffer(token, offer.id, toProperties(decision, new Date()));
-            await remember(offer, decision);
+            try {
+              await saveOffer(token, offer.id, toProperties(decision, new Date()));
+            } catch (error) {
+              if (error.code !== 'row') throw error;
+              refused = new NotionError('notion', `${offer.title}: ${error.message}`);
+              await skip(offer);
+              continue;
+            }
+            await remember(token, offer, decision);
             checked++;
           }
         };
@@ -108,17 +137,20 @@ function run(byHand, first = false) {
         })));
         const failed = done.find((one) => one.status === 'rejected');
         if (failed) throw failed.reason;
+        // Nothing could be saved at all: then it isn't this one row.
+        if (refused && !checked) throw refused;
         if (stopped) return { checked };
       }
-      // Signed out meanwhile: leave nothing behind.
-      if ((await settings()).token !== token) return { checked };
+      if (!(await signedIn(token))) return { checked };
       await chrome.storage.local.set({ lastCheck: Date.now() });
       await showProblem(null);
       return { checked, more: due.length > 0 };
     } catch (error) {
       console.error(error);
+      if (!(await signedIn(token))) return { checked };
       await showProblem({ code: error.code || 'unknown', message: error.message, tables: error.tables || [] });
-      return { checked, failed: true };
+      // These pass by themselves; the alarm goes on with the list.
+      return { checked, failed: true, passing: error.code === 'busy' || error.code === 'offline' };
     }
   });
 }
@@ -129,21 +161,21 @@ function runAll() {
     if (!lock) return;
     let first = true;
     while ((await work()) === 'busy') {
-      const { checked, busy, more } = await run(true, first);
-      if (busy || (more && !checked)) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-      } else if (!more) {
-        await chrome.storage.session.remove('work');
-      }
-      if (!busy) first = false;
+      const { busy, more, rest, passing } = await run(true, first);
+      if (passing) break;
+      // Under 30 seconds, or Chrome takes the worker for idle and stops it.
+      if (busy || rest) await new Promise((resolve) => setTimeout(resolve, busy ? 3000 : Math.min(Math.max(rest, 1000), 20000)));
+      else if (!more) await chrome.storage.session.remove('work');
+      if (!busy && !rest) first = false;
     }
     await schedule();
   });
 }
 
 // One at a time, or two offers finishing together would overwrite each other.
-const remember = (offer, decision) => navigator.locks.request('history', async () => {
-  const { history, left } = await chrome.storage.local.get({ history: [], left: null });
+const remember = (token, offer, decision) => navigator.locks.request('history', async () => {
+  const { history, left, token: current } = await chrome.storage.local.get({ history: [], left: null, token: '' });
+  if (current !== token) return;
   if (left) left.count = Math.max(0, left.count - 1);
   const entry = { at: Date.now(), title: offer.title, url: offer.url, shop: hostKey(offer.url), status: decision.status, price: decision.price ?? null, from: decision.change?.from ?? null };
   await chrome.storage.local.set({ history: [entry, ...history].slice(0, HISTORY), lastCheck: Date.now(), ...(left && { left }) });
@@ -197,7 +229,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'worker' || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
   const action = Object.hasOwn(ACTIONS, message.action) && ACTIONS[message.action];
   if (!action) return;
-  Promise.resolve(action(message)).then(sendResponse);
+  Promise.resolve(action(message)).then(sendResponse, (error) => sendResponse({ ok: false, problem: { code: 'unknown', message: error.message, tables: [] } }));
   return true;
 });
 

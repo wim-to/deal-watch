@@ -45,7 +45,7 @@ Go through every offer whose `Controle` needs attention. Get them in one query t
   - The price was misread: the shop needs a selector.
   - The shop charges another currency: work out `Prijs` in euros yourself.
 - **Geblokkeerd**: check the offer by hand in this round. Leave the shop's robot check alone.
-- **Pagina weg**: when the product moved, correct `Link`. Otherwise name it in the report as an offer to remove.
+- **Pagina weg**: open the link first. When it works after all, only clear the two fields below; when the product moved, correct `Link`. Otherwise name it in the report as an offer to remove.
 
 After a fix, clear `Laatst gecontroleerd` and `Controle` on the affected offers. The extension then takes them first.
 
@@ -61,7 +61,7 @@ For a shop that isn't among the offers yet, also test whether its price can be r
 
 ## 3. Report
 
-Report offers whose `Prijs gewijzigd op` is since the last report, new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
+Report offers whose `Prijs gewijzigd op` is since the last report, new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad sinds" with a date since the last report; it stays there for a week). Lead with the cheapest confirmed delivered price per product.
 
 `Artikelprijs` has no shipping in it. When it changed, work out the delivered total again, update `Prijs`, and only then compare shops. Present an offer without `Prijs` as unconfirmed.
 

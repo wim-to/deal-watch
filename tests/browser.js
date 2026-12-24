@@ -42,13 +42,20 @@ const SHOPS = {
   'shopify.test': () => '<div class="product__info-container"><div class="price price--on-sale"><div class="price__regular"><span class="price-item price-item--regular">€85,00</span></div><div class="price__sale"><s class="price-item price-item--regular">€110,00</s><span class="price-item price-item--sale">€85,00 EUR</span></div></div></div>',
   'shopify-from.test': () => '<div class="product__info-container"><div class="price"><div class="price__regular"><span class="price-item price-item--regular">Vanaf €85,00</span></div></div></div>',
   'amazon.test': () => '<div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen"> </span><span aria-hidden="true"><span class="a-price-whole">104<span class="a-price-decimal">,</span></span><span class="a-price-fraction">95</span><span class="a-price-symbol">€</span></span></span><span class="a-price a-text-price"><span class="a-offscreen">149,95 €</span></span></div>',
-  'amazon-apex.test': () => '<div id="apex_offerDisplay_desktop"><span class="a-price"><span class="a-offscreen">€104.95</span><span aria-hidden="true">€104.95</span></span></div>',
-  'amazon-options.test': () => '<div id="corePrice_feature_div"></div><div id="unqualifiedBuyBox"><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span></div>',
-  'amazon-out.test': () => '<div id="outOfStock"><span class="a-color-price">Currently unavailable.</span></div>',
-  'amazon-both.test': () => '<div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">€89.95</span></span></div><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span>',
-  'amazon-range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
+  'amazon.apex.test': () => '<div id="apex_offerDisplay_desktop"><span class="a-price"><span class="a-offscreen">€104.95</span><span aria-hidden="true">€104.95</span></span></div>',
+  'amazon.options.test': () => '<div id="corePrice_feature_div"></div><div id="unqualifiedBuyBox"><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span></div>',
+  'amazon.out.test': () => '<div id="outOfStock"><span class="a-color-price">Currently unavailable.</span></div>',
+  'amazon.both.test': () => '<div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">€89.95</span></span></div><span id="buybox-see-all-buying-choices"><a href="/gp/offer-listing/B0">See All Buying Options</a></span>',
+  'amazon.range.test': () => '<div id="corePrice_feature_div"><span class="a-price-range"><span class="a-price"><span class="a-offscreen">95,00 €</span></span> - <span class="a-price"><span class="a-offscreen">150,00 €</span></span></span></div>',
   'ski.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span><del>€ 65</del></div><form class="pdp-form"><input type="radio" class="pdp-size-input"></form><span class="pdp-card-price">€ 10</span>',
   'ski-out.test': () => '<div class="pdp-price"><span class="pdp-price-now">€ 52</span></div><form class="pdp-form"><input type="radio" class="pdp-size-input" disabled></form>',
+  // Data with a hole in it, other products before the own one, and cents in their own element.
+  'null.test': () => ld({ '@type': 'ProductGroup', hasVariant: [null, { '@type': 'Product', offers: { price: 90, priceCurrency: 'EUR' } }] }),
+  'carousel.test': () => '<div itemscope itemtype="https://schema.org/Product"><span itemprop="price" content="65"></span></div><div itemscope itemtype="https://schema.org/Product"><h1>X Ultra</h1><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="95"><link itemprop="availability" href="https://schema.org/InStock"></div></div>',
+  'cents.test': () => '<div class="now">€ 99<sup>95</sup></div>',
+  'robot.test': () => ({ body: '<!DOCTYPE html><title>Robotstofzuiger X1</title><div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p></div>' }),
+  // Opened in a tab, this would be downloaded.
+  'file.test': () => ({ type: 'application/zip', body: 'PK' }),
   // An image that never arrives, and a price written by a script.
   'slow.test': () => '<div class="now"></div><img src="/hang"><script>setTimeout(() => (document.querySelector(".now").textContent = "€ 88,00"), 300)</script>',
   // A page that never ends.
@@ -75,10 +82,12 @@ const shop = (host, price) => ({ id: host, properties: { Domein: { title: text(h
 const tables = {
   offers: ['Aanbiedingen', offers],
   products: ['Producten', [product('shoe', '42, 42 2/3'), product('bag', '')]],
-  shops: ['Shops', [shop('selector.test', '.now'), shop('slow.test', '.now'), shop('script.test', '.now')]],
+  shops: ['Shops', [shop('selector.test', '.now'), shop('slow.test', '.now'), shop('cents.test', '.now'), shop('script.test', '.now')]],
 };
 const saved = {};
 const retried = new Set();
+let busy = 1; // Notion is busy once, at the first save.
+let refuse = null;
 
 function notion(req, body) {
   if (req.headers.authorization !== 'Bearer good') return { code: 401, body: JSON.stringify({ message: 'API token is invalid.' }) };
@@ -91,7 +100,7 @@ function notion(req, body) {
     const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
     const retry = JSON.stringify(body.filter ?? '').includes('"equals":"Selector nodig"');
     const updated = body.filter?.and?.at(-1).date?.before;
-    const stuck = () => current.filter(({ id }) => saved[id].Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
+    const stuck = () => current.filter(({ id }) => saved[id]?.Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
     const recent = JSON.stringify(body.filter ?? '').includes('"before"');
     const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id] } }));
     const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : retry ? stuck() : recent ? [] : current;
@@ -99,6 +108,8 @@ function notion(req, body) {
   }
   const id = req.url.match(/^\/v1\/pages\/(.+)$/)?.[1];
   assert.equal(req.method, 'PATCH');
+  if (refuse === id) return { code: 400, body: JSON.stringify({ message: 'Nee.' }) };
+  if (busy > 0 && busy--) return { code: 429, body: '{}' };
   if (saved[id]) {
     assert.equal(saved[id].Controle.select.name, 'Selector nodig', `${id} written twice`);
     retried.add(id);
@@ -207,13 +218,18 @@ try {
     'shopify.test': ['OK', 85],
     'shopify-from.test': ['Selector nodig', null],
     'amazon.test': ['OK', 104.95],
-    'amazon-apex.test': ['OK', 104.95],
-    'amazon-options.test': ['Uitverkocht', null],
-    'amazon-out.test': ['Uitverkocht', null],
-    'amazon-both.test': ['OK', 89.95],
-    'amazon-range.test': ['Selector nodig', null],
+    'amazon.apex.test': ['OK', 104.95],
+    'amazon.options.test': ['Uitverkocht', null],
+    'amazon.out.test': ['Uitverkocht', null],
+    'amazon.both.test': ['OK', 89.95],
+    'amazon.range.test': ['Selector nodig', null],
     'ski.test': ['OK', 52],
     'ski-out.test': ['Selector nodig', null],
+    'null.test': ['OK', 90],
+    'carousel.test': ['OK', 95],
+    'cents.test': ['OK', 99.95],
+    'robot.test': ['OK', 80],
+    'file.test': ['Te controleren', null],
     'slow.test': ['OK', 88],
     'stuck.test': ['Te controleren', null],
     'shopware.test': ['OK', 92.5],
@@ -237,6 +253,19 @@ try {
   assert.ok(seen.length && seen.every(([, active, title, collapsed]) => !active && title === 'Deal Watch' && collapsed), JSON.stringify(seen));
   console.log(`${seen.length} pages were read in a collapsed group; the group was made ${groups} times.`);
   assert.equal(context.pages().filter((p) => p.url().includes('.test')).length, 0, 'a shop tab stayed open');
+
+  // A refused row and a tab closed by the user don't keep the others waiting.
+  refuse = 'simple.test';
+  for (const id of ['simple.test', 'wall.test', 'drop.test']) delete saved[id];
+  await worker.evaluate(async () => {
+    await chrome.storage.session.remove('visits');
+    chrome.tabs.onUpdated.addListener((id, change, tab) => tab.url?.includes('wall.test') && chrome.tabs.remove(id).catch(() => {}));
+  });
+  await page.click('#check');
+  await page.waitForSelector('#check:not([disabled])', { timeout: 30000 });
+  assert.equal(saved['drop.test'].Controle.select.name, 'OK');
+  assert.ok(!saved['simple.test'] && !saved['wall.test']);
+  assert.match(await page.textContent('#last'), /^2 left/);
 
   // Checked just now, so due again only once the interval is over.
   await page.selectOption('#every', '6');

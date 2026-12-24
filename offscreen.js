@@ -3,5 +3,10 @@
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target !== 'offscreen' || sender.id !== chrome.runtime.id || sender.tab) return;
   const doc = new DOMParser().parseFromString(message.html, 'text/html');
-  sendResponse(DealWatchExtract.extract(doc, message.options));
+  try {
+    sendResponse(DealWatchExtract.extract(doc, message.options));
+  } catch (error) {
+    console.error(error);
+    sendResponse(null);
+  }
 });
