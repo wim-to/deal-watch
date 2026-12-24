@@ -99,7 +99,7 @@ function run(byHand, first = false) {
       if (batch.length) {
         const rules = await rulesFor(token, tables, first);
         let stopped = false;
-        let refused = null;
+        const refused = [];
         const next = async () => {
           while (batch.length && !stopped) {
             const offer = batch.shift();
@@ -123,7 +123,7 @@ function run(byHand, first = false) {
               await saveOffer(token, offer.id, toProperties(decision, new Date()));
             } catch (error) {
               if (error.code !== 'row') throw error;
-              refused = new NotionError('notion', `${offer.title}: ${error.message}`);
+              refused.push(new NotionError('notion', `${offer.title}: ${error.message}`));
               await skip(offer);
               continue;
             }
@@ -137,8 +137,8 @@ function run(byHand, first = false) {
         })));
         const failed = done.find((one) => one.status === 'rejected');
         if (failed) throw failed.reason;
-        // Nothing could be saved at all: then it isn't this one row.
-        if (refused && !checked) throw refused;
+        // Several refused and nothing saved: then it isn't just a row.
+        if (refused.length > 1 && !checked) throw refused[0];
         if (stopped) return { checked };
       }
       if (!(await signedIn(token))) return { checked };

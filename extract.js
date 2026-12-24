@@ -99,8 +99,17 @@
   const parseSizes = (text) =>
     distinct(String(text ?? '').split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
 
+  /** "X Ultra 360 - 42 / Black", as Shopify names its variants: the name and the size. */
+  function variantName(name) {
+    const m = String(name ?? '').slice(-300).match(/^(.*) [-–] ([^–]+? \/ [^–]+)$/);
+    const sizes = m ? distinct(m[2].split(' / ').map(normalizeSize).filter(Boolean)) : [];
+    return sizes.length === 1 ? { name: m[1], size: sizes[0] } : null;
+  }
+
   /** A size at the end of a variant's name: "X Ultra 360 - 42 2/3" or "…, EU 42". */
   function sizeFromName(name) {
+    const variant = variantName(name);
+    if (variant) return variant.size;
     const m = String(name ?? '').slice(-100).match(/(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*(\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?)\s*$/i);
     return m ? normalizeSize(m[1]) : null;
   }
@@ -167,14 +176,17 @@
         found.push({ ...base, price, range: false, currency: currency ?? null });
       }
     }
-    for (const variant of list(product.hasVariant)) found.push(...offersOf(variant, product.url ?? inheritedUrl).map((offer) => ({ ...offer, listed: true })));
+    const variants = list(product.hasVariant).map((variant) => offersOf(variant, product.url ?? inheritedUrl));
+    // Only a full list of sizes tells that a size is missing; some shops name one variant and link to the rest.
+    const listed = variants.every((offers) => offers.length && offers.every((offer) => offer.sizes.length));
+    found.push(...variants.flat().map((offer) => ({ ...offer, listed })));
     return found;
   }
 
   const plainName = (name) => String(text(name) ?? '').slice(0, 300).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
   /** The product's name without a size at the end, so that its variants share one name. */
-  const familyName = (product) => plainName(sizeFromName(product.name) ? String(product.name).slice(-300).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name);
+  const familyName = (product) => plainName(variantName(product.name)?.name ?? (sizeFromName(product.name) ? String(product.name).slice(-300).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name));
 
   /**
    * Every offer in the page's JSON-LD. Products inside lists ("others also bought") don't count.
@@ -203,20 +215,24 @@
       if (own.length) chosen = own;
     }
     const sold = chosen.filter((product) => offersOf(product).length);
-    if (distinct(sold.map(familyName)).length > 1) {
-      const titled = sold.filter((product) => plainName(heading) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading)));
+    const isTitled = (product) => plainName(heading) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading));
+    const titled = sold.filter(isTitled);
+    if (distinct(sold.map(familyName)).length > 1 || (!titled.length && sold.length && chosen.some(isTitled))) {
       if (!titled.length) return sold.flatMap((product) => offersOf(product)).map((offer) => ({ ...offer, foreign: true }));
       chosen = titled;
     }
     return chosen.flatMap((product) => offersOf(product));
   }
 
+  /** The query without what only tells where a visitor came from. */
+  const query = (url) => [...url.searchParams].filter(([key]) => !/^(utm_|gclid|gbraid|wbraid|fbclid|msclkid|srsltid)/i.test(key)).map((pair) => pair.join('=')).sort().join('&');
+
   function samePage(url, pageUrl, withQuery) {
     try {
       const a = new URL(url, pageUrl);
       const b = new URL(pageUrl);
       const path = (u) => u.pathname.replace(/\/$/, '');
-      return Boolean(url) && a.hostname === b.hostname && path(a) === path(b) && (!withQuery || a.search.replace(/&$/, '') === b.search.replace(/&$/, ''));
+      return Boolean(url) && a.hostname === b.hostname && path(a) === path(b) && (!withQuery || query(a) === query(b));
     } catch {
       return false;
     }
@@ -229,6 +245,8 @@
     let pool = offers;
     let sizeSeen = false;
     const sizesOfOffer = (offer) => offer.sizes ?? [];
+    // Some shops round 42 2/3 to 42.5.
+    if (!offers.some((offer) => sizesOfOffer(offer).some((size) => size.includes('/')))) wanted = distinct(wanted.flatMap((size) => (size.endsWith(' 2/3') ? [size, size.replace(' 2/3', '.5')] : [size])));
     if (wanted.length && offers.some((offer) => sizesOfOffer(offer).length)) {
       const matching = offers.filter((offer) => sizesOfOffer(offer).some((size) => wanted.includes(size)));
       const unknown = offers.filter((offer) => !sizesOfOffer(offer).length);
@@ -267,7 +285,7 @@
       return { status: 'ambiguous', reason: 'several' };
     }
     const best = priced.reduce((a, b) => (b.price < a.price ? b : a));
-    return { status: 'ok', price: best.price, currency: parseCurrency(best.currency), sizeSeen, ...(several && { color: best.color }) };
+    return { status: 'ok', price: best.price, currency: parseCurrency(best.currency), sizeSeen, ...(several && { color: best.color }), ...(best.available == null && { stockUnknown: true }) };
   }
 
   // --- Shop platforms -------------------------------------------------------
@@ -313,6 +331,15 @@
     return { status: 'none' };
   }
 
+  /** What the theme shows and the shop's data leaves out: standard Magento gives a price, but not that it is sold out or a "from" price. */
+  function seenInTheme(doc, url, found, source) {
+    if (found.status !== 'ok' || !found.stockUnknown) return null;
+    const theme = PLATFORMS.find(({ host, price }) => (!host || host.test(new URL(url).hostname)) && doc.querySelector(price));
+    if (theme?.soldOut && doc.querySelector(theme.soldOut)) return { status: 'soldout', source: theme.name };
+    if (theme?.from && source !== 'json-ld' && doc.querySelector(theme.from)) return { status: 'ambiguous', reason: 'platform', source: theme.name };
+    return null;
+  }
+
   // --- The page -------------------------------------------------------------
 
   /** Reads "selector" or "selector@attribute". */
@@ -339,7 +366,7 @@
     const product = products.length > 1 ? products.find((el) => el.querySelector('h1')) : products[0];
     if (!product) return products.length ? [{ price: null, foreign: true }] : [];
     const own = (el) => el.closest(PRODUCT) === product;
-    const read = (el) => el && (el.getAttribute('content') ?? el.getAttribute('href') ?? el.textContent);
+    const read = (el) => el && (el.getAttribute('content') ?? el.getAttribute('href') ?? textOf(el));
     const first = (el, name) => {
       const offer = el.closest('[itemtype*="Offer"]');
       return offer?.querySelector(`[itemprop="${name}"]`) ?? [...product.querySelectorAll(`[itemprop="${name}"]`)].find((other) => own(other) && !other.closest('[itemtype*="Offer"]'));
@@ -401,11 +428,11 @@
     // Several products, and no telling which one is this page's: another source may know.
     let unclear = null;
     if (structured.reason === 'products') unclear = structured;
-    else if (structured.status !== 'none') return structured;
+    else if (structured.status !== 'none') return seenInTheme(doc, url, structured, 'json-ld') ?? structured;
     for (const [source, read] of [['microdata', microdata], ['meta', metaOffers]]) {
       const found = choose(read(doc), wanted, url);
       if (found.reason === 'products') unclear ??= { ...found, source };
-      else if (found.status !== 'none') return { ...found, source };
+      else if (found.status !== 'none') return seenInTheme(doc, url, found, source) ?? { ...found, source };
     }
     const found = platformPrice(doc, url);
     if (found.status !== 'none') return found;

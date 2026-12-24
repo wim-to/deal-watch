@@ -37,6 +37,9 @@ const SHOPS = {
   'magento.test': () => '<div class="product-info-main"><div class="price-box"><span class="special-price"><span class="price-container"><span class="price-label">Special Price</span><span data-price-amount="104.9500" data-price-type="finalPrice"><span class="price">104,95 €</span></span></span></span><span class="old-price"><span data-price-amount="150" data-price-type="oldPrice">150,00 €</span></span></div></div>',
   'magento-from.test': () => '<div class="product-info-main"><div class="price-box"><span class="normal-price"><span class="price-label">Vanaf</span><span data-price-amount="99" data-price-type="finalPrice">99,00 €</span></span></div></div>',
   'magento-pounds.test': () => '<div class="product-info-main"><div class="price-box"><span data-price-amount="99" data-price-type="finalPrice">£99.00</span></div></div>',
+  // Magento's own theme also gives a price as microdata, without the stock.
+  'luma-out.test': () => '<div itemscope itemtype="https://schema.org/Product"><h1>X</h1><div class="product-info-main"><div class="stock unavailable">Niet op voorraad</div><div class="price-box" itemprop="offers" itemscope itemtype="https://schema.org/Offer"><span class="normal-price"><span data-price-type="finalPrice" data-price-amount="89.95">€ 89,95</span></span><meta itemprop="price" content="89.95"><meta itemprop="priceCurrency" content="EUR"></div></div></div>',
+  'luma-from.test': () => '<div itemscope itemtype="https://schema.org/Product"><h1>X</h1><div class="product-info-main"><div class="price-box" itemprop="offers" itemscope itemtype="https://schema.org/Offer"><span class="normal-price"><span class="price-label">Vanaf</span><span data-price-type="finalPrice" data-price-amount="89.95">€ 89,95</span></span><meta itemprop="price" content="89.95"><meta itemprop="priceCurrency" content="EUR"></div></div></div>',
   'presta.test': () => '<div class="product-prices"><span class="regular-price">120,00 €</span><div class="current-price"><span class="current-price-value" content="96">96,00 €</span></div></div>',
   'presta-out.test': () => '<div class="product-prices"><span class="current-price-value" content="96">96,00 €</span></div><div id="product-availability"><div class="alert alert-danger">Niet op voorraad</div></div>',
   'shopify.test': () => '<div class="product__info-container"><div class="price price--on-sale"><div class="price__regular"><span class="price-item price-item--regular">€85,00</span></div><div class="price__sale"><s class="price-item price-item--regular">€110,00</s><span class="price-item price-item--sale">€85,00 EUR</span></div></div></div>',
@@ -219,6 +222,8 @@ try {
     'magento.test': ['OK', 104.95],
     'magento-from.test': ['Selector nodig', null],
     'magento-pounds.test': ['Te controleren', null],
+    'luma-out.test': ['Uitverkocht', null],
+    'luma-from.test': ['Selector nodig', null],
     'presta.test': ['OK', 96],
     'presta-out.test': ['Uitverkocht', null],
     'shopify.test': ['OK', 85],

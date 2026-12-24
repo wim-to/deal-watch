@@ -138,3 +138,30 @@ test('a lowest or member price is not the price', () => {
 test('holes in the data', () => {
   assert.partialDeepStrictEqual(read({ '@type': 'Product', hasVariant: [null], offers: [null, offer(50)] }), { status: 'ok', price: 50 });
 });
+
+test('variants named size / colour', () => {
+  assert.equal(sizeFromName('X Ultra - 42 2/3 / Black'), '42 2/3');
+  assert.equal(sizeFromName('Black / 42'), '42');
+  const variant = (name, availability) => ({ '@type': 'Product', name, offers: offer(90, { availability }) });
+  assert.equal(read({ '@type': 'ProductGroup', hasVariant: [variant('S - 42 / Black', 'OutOfStock'), variant('S - 43 / Black', 'InStock')] }, '42').status, 'soldout');
+});
+
+test('data that says little is not taken for more', () => {
+  const page = [{ '@type': 'Product', name: 'Own shoe' }, { '@type': 'Product', name: 'Other', offers: offer(55) }];
+  assert.equal(choose(jsonLdOffers([JSON.stringify(page)], URL_, 'Own shoe'), [], URL_).status, 'ambiguous');
+  // One variant with its size, and a link to another.
+  assert.equal(read({ '@type': 'ProductGroup', hasVariant: [{ '@type': 'Product', size: '41', offers: offer(90) }, { url: '/x' }] }, '42').status, 'ok');
+});
+
+test('tracking parameters do not hide the exact variant', () => {
+  const variant = (color, price, id) => ({ '@type': 'Product', color, offers: offer(price, { url: `/x?variant=${id}` }) });
+  const page = { '@type': 'ProductGroup', hasVariant: [variant('Black', 110, 1), variant('Blue', 70, 2)] };
+  const url = 'https://shop.be/x?utm_source=a&variant=1';
+  assert.equal(choose(jsonLdOffers([JSON.stringify(page)], url), [], url).price, 110);
+});
+
+test('42.5 counts as 42 2/3 where a shop has no thirds', () => {
+  const page = (...sizes) => ({ '@type': 'ProductGroup', hasVariant: sizes.map((size) => ({ '@type': 'Product', size, offers: offer(90) })) });
+  assert.equal(read(page('41', '42.5'), '42 2/3').status, 'ok');
+  assert.equal(read(page('41 1/3', '42.5'), '42 2/3').status, 'soldout');
+});
