@@ -4,6 +4,7 @@
 // It never guesses. When the page names several prices and nothing says which one is right, the
 // answer is "ambiguous" and the shop needs a price selector.
 (() => {
+  const MAX_TEXT = 1000;
   const distinct = (values) => [...new Set(values)];
 
   // --- Prices ---------------------------------------------------------------
@@ -21,7 +22,7 @@
   function parsePrice(text) {
     const given = String(text ?? '').replace(/[\s\u00a0\u202f]+/g, ' ');
     // Never a price, and slow to search.
-    if (given.length > 1000) return null;
+    if (given.length > MAX_TEXT) return null;
     const clean = given
       .replace(/[-–−]?\s?\d+(?:[.,]\d+)?\s?%/g, ' ')
       .trim();
@@ -62,14 +63,19 @@
   /** The text of an element, with cents in their own element kept apart: 49<sup>95</sup> is "49 95". */
   function textOf(el) {
     let text = '';
+    // Longer than any price or heading; a page can hold millions of tiny elements.
+    let left = 5000;
     const walk = (node) => {
+      if (left-- < 0 || text.length > MAX_TEXT) return;
       if (node.nodeType === 3) {
-        if (/\d\s*$/.test(text) && !/[.,]\d*\s*$/.test(text) && /^\s*\d{2}(?!\d)/.test(node.data)) text += ' ';
+        const end = text.slice(-20);
+        if (/\d\s*$/.test(end) && !/[.,]\d*\s*$/.test(end) && /^\s*\d{2}(?!\d)/.test(node.data)) text += ' ';
         text += node.data;
       } else for (const child of node.childNodes) walk(child);
     };
     walk(el);
-    return text;
+    // Half a text could show one price where there are two.
+    return left < 0 || text.length > MAX_TEXT ? '' : text;
   }
 
   // --- Sizes ----------------------------------------------------------------

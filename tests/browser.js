@@ -53,6 +53,8 @@ const SHOPS = {
   'null.test': () => ld({ '@type': 'ProductGroup', hasVariant: [null, { '@type': 'Product', offers: { price: 90, priceCurrency: 'EUR' } }] }),
   'carousel.test': () => '<div itemscope itemtype="https://schema.org/Product"><span itemprop="price" content="65"></span></div><div itemscope itemtype="https://schema.org/Product"><h1>X Ultra</h1><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="95"><link itemprop="availability" href="https://schema.org/InStock"></div></div>',
   'cents.test': () => '<div class="now">€ 99<sup>95</sup></div>',
+  // A heading of very many tiny elements.
+  'nodes.test': () => `<h1>${'1<b></b>'.repeat(150000)}</h1>${simple(75)}`,
   'robot.test': () => ({ body: '<!DOCTYPE html><title>Robotstofzuiger X1</title><div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p></div>' }),
   'elsewhere.test': () => ({ code: 302, headers: { Location: 'https://www.simple.test/p/1' }, body: '' }),
   // A download is anonymous.
@@ -232,6 +234,7 @@ try {
     'null.test': ['OK', 90],
     'carousel.test': ['OK', 95],
     'cents.test': ['OK', 99.95],
+    'nodes.test': ['OK', 75],
     'robot.test': ['OK', 80],
     'elsewhere.test': ['Te controleren', null],
     'cookie.test': ['OK', 60],
