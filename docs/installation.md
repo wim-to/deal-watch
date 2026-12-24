@@ -4,7 +4,7 @@ For Chrome on a computer. Edge and Brave work the same way.
 
 ## 1. Make a Notion token
 
-1. Open [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and create an internal integration for your workspace. It needs to read, update and insert content.
+1. Open [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and create an internal integration for your workspace. It only needs to read and update content.
 2. Give it access to the databases **Deals** and **Shops**: in the integration's access settings, or on each database under **•••** → **Connections**.
 3. Copy the token.
 
