@@ -9,7 +9,7 @@
     "message": "Notion access token"
   },
   "tokenHelp": {
-    "message": "Give the token access to the Deals and Shops databases. It stays in this browser."
+    "message": "Give the token access to the Deals database. It stays in this browser."
   },
   "createToken": {
     "message": "Create token"

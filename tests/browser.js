@@ -30,6 +30,18 @@ const SHOPS = {
   'gone.test': () => ({ code: 404, body: 'gone' }),
   'pounds.test': () => ld({ '@type': 'Product', offers: { price: 85, priceCurrency: 'GBP' } }),
   'misread.test': () => simple(5.99),
+  // The standard themes of common platforms, without any structured data.
+  'woo.test': () => '<div class="summary entry-summary"><p class="price"><del><span class="woocommerce-Price-amount amount">€120,00</span></del> <ins><span class="woocommerce-Price-amount amount"><bdi>89,95&nbsp;€</bdi></span></ins> <small class="woocommerce-price-suffix"><span class="woocommerce-Price-amount amount">€74,34</span> excl.</small></p></div><ul class="products"><li><span class="price"><span class="woocommerce-Price-amount amount">€10,00</span></span></li></ul>',
+  'woo-range.test': () => '<div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span> – <span class="woocommerce-Price-amount amount">€95,00</span></p></div>',
+  'woo-out.test': () => '<div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p><p class="stock out-of-stock">Uitverkocht</p></div>',
+  'magento.test': () => '<div class="product-info-main"><div class="price-box"><span class="special-price"><span class="price-container"><span class="price-label">Special Price</span><span data-price-amount="104.9500" data-price-type="finalPrice"><span class="price">104,95 €</span></span></span></span><span class="old-price"><span data-price-amount="150" data-price-type="oldPrice">150,00 €</span></span></div></div>',
+  'magento-from.test': () => '<div class="product-info-main"><div class="price-box"><span class="normal-price"><span class="price-label">Vanaf</span><span data-price-amount="99" data-price-type="finalPrice">99,00 €</span></span></div></div>',
+  'magento-pounds.test': () => '<div class="product-info-main"><div class="price-box"><span data-price-amount="99" data-price-type="finalPrice">£99.00</span></div></div>',
+  'presta.test': () => '<div class="product-prices"><span class="regular-price">120,00 €</span><div class="current-price"><span class="current-price-value" content="96">96,00 €</span></div></div>',
+  'presta-out.test': () => '<div class="product-prices"><span class="current-price-value" content="96">96,00 €</span></div><div id="product-availability"><div class="alert alert-danger">Niet op voorraad</div></div>',
+  'shopify.test': () => '<div class="product__info-container"><div class="price price--on-sale"><div class="price__regular"><span class="price-item price-item--regular">€85,00</span></div><div class="price__sale"><s class="price-item price-item--regular">€110,00</s><span class="price-item price-item--sale">€85,00 EUR</span></div></div></div>',
+  'shopify-from.test': () => '<div class="product__info-container"><div class="price"><div class="price__regular"><span class="price-item price-item--regular">Vanaf €85,00</span></div></div></div>',
+  'shopware.test': () => '<div class="product-detail-buy"><p class="product-detail-price with-list-price">92,50 €*</p><span class="product-detail-list-price-wrapper"><span class="list-price-price">130,00 €</span></span></div>',
 };
 
 // --- Notion ---
@@ -140,7 +152,20 @@ try {
     'gone.test': ['Pagina weg', null],
     'pounds.test': ['Te controleren', null],
     'misread.test': ['Te controleren', null],
+    'woo.test': ['OK', 89.95],
+    'woo-range.test': ['Selector nodig', null],
+    'woo-out.test': ['Uitverkocht', null],
+    'magento.test': ['OK', 104.95],
+    'magento-from.test': ['Selector nodig', null],
+    'magento-pounds.test': ['Te controleren', null],
+    'presta.test': ['OK', 96],
+    'presta-out.test': ['Uitverkocht', null],
+    'shopify.test': ['OK', 85],
+    'shopify-from.test': ['Selector nodig', null],
+    'shopware.test': ['OK', 92.5],
   });
+  const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
+  assert.equal(new Set(history.map((entry) => entry.url)).size, offers.length, 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
   assert.match(saved['script.test'].Controledetail.rich_text[0].text.content, /49,99/);
   assert.equal(context.pages().filter((p) => p.url().includes('.test')).length, 0, 'a shop tab stayed open');

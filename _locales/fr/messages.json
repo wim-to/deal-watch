@@ -9,7 +9,7 @@
     "message": "Jeton d’accès Notion"
   },
   "tokenHelp": {
-    "message": "Donnez au jeton l’accès aux bases Deals et Shops. Il reste dans ce navigateur."
+    "message": "Donnez au jeton l’accès à la base Deals. Il reste dans ce navigateur."
   },
   "createToken": {
     "message": "Créer un jeton"

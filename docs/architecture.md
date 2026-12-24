@@ -15,10 +15,10 @@ tests/             unit tests, and browser.js for the whole extension
 
 ## A round
 
-1. An alarm wakes the worker every two minutes. A Web Lock keeps two rounds from overlapping.
-2. Notion returns the offers that were never checked, or else those checked longest ago. Up to three are taken, each from a different shop.
-3. The page is downloaded with the browser's cookies and parsed offscreen, without running its scripts. When that gives no price, the page opens in a muted background tab.
-4. `extract.js` looks in this order: the shop's selector from Shops, JSON-LD, microdata, meta tags. With a selector, JSON-LD still decides whether the wanted size is sold out.
+1. An alarm wakes the worker every minute. A Web Lock keeps two rounds from overlapping.
+2. Notion returns the offers that were never checked, or else those checked longest ago. Up to ten are taken, each from a different shop, and four are read side by side.
+3. The page is downloaded with the browser's cookies and parsed offscreen, without running its scripts. When that gives no price, the page opens in a muted background tab, two at most at a time.
+4. `extract.js` looks in this order: the shop's selector from Shops, JSON-LD, microdata, meta tags, the standard themes of common platforms. With a selector, JSON-LD still decides whether the wanted size is sold out.
 5. `decide` turns the result into a status, and the offer is saved. `Prijs`, the agent's delivered total, is never written.
 
 Notion holds the queue and the prices. The browser only keeps the token, the switch and the last 30 checks for the popup.

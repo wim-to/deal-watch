@@ -11,7 +11,7 @@ Notion is the only link between the two:
 
 - **Producten** (database Deals): what to look for. `Variant` describes the accepted version, `Maten` lists the accepted EU sizes, separated by commas; empty means size doesn't matter.
 - **Aanbiedingen** (database Deals): one row per product page.
-- **Shops**: how to read a shop, only for shops where the automatic way fails.
+- **Shops** (database Deals): how to read a shop, only for shops where the automatic way fails.
 
 | Field in Aanbiedingen | Written by | Meaning |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Only webshops are in scope, not second-hand marketplaces.
 
 ## 1. Repair
 
-Go through every offer whose `Controle` needs attention. The view "Werk voor agent" lists them, together with the price changes of the last week. Group them by shop, as one fix usually covers all offers of a shop.
+Go through every offer whose `Controle` needs attention. Get them in one query together with the price changes since the last report, as Notion limits the number of queries. Group them by shop, as one fix usually covers all offers of a shop.
 
 - **Selector nodig**: find a selector, see below.
 - **Te controleren**: open the page and read `Controledetail`.
@@ -50,7 +50,7 @@ For a shop that isn't among the offers yet, also test whether its price can be r
 
 ## 3. Report
 
-Report offers whose `Prijs gewijzigd op` is since the last report (view "Werk voor agent"), new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
+Report offers whose `Prijs gewijzigd op` is since the last report, new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
 
 `Artikelprijs` has no shipping in it. When it changed, work out the delivered total again, update `Prijs`, and only then compare shops. Present an offer without `Prijs` as unconfirmed.
 

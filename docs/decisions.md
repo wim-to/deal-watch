@@ -12,6 +12,10 @@ Both read and write the same rows, each in its own fields. There is nothing to s
 
 Many shops publish their price as structured data for search engines, which survives a redesign better than CSS classes. The agent saves a selector only for shops where that fails, one row per domain. A selector that stops working is reported, never silently replaced by the automatic way, because it was added for a reason.
 
+## Default selectors per platform, not per shop
+
+`extract.js` knows where the standard themes of WooCommerce, Magento, PrestaShop, Shopify and Shopware put the price, taken from their published templates. One entry covers many shops. They come last, after everything a shop states about itself, and give no price when they find a range or a "from" price. Selectors for one shop belong in Notion, where the agent can repair them without a new version.
+
 ## Never guess
 
 Several different prices, a "from" price, another currency, or a price under half or over double the known one are not saved as the price. A missed deal comes back in the agent's list; a wrong price would hide in the report.

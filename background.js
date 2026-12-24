@@ -1,12 +1,14 @@
-// Every two minutes: ask Notion which offers are due, read a few of those pages, write back what
+// Every minute: ask Notion which offers are due, read a few of those pages, write back what
 // was found. Notion holds all the state, so a closed browser only means a pause.
-import { checkPage, closeLeftoverTab } from './lib/check.js';
+import { checkPage, closeLeftoverTabs } from './lib/check.js';
 import { dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
 import { decide, pickBatch, toProperties } from './lib/update.js';
 
 const ALARM = 'check';
-const EVERY_MINUTES = 2;
-const BATCH = 3;
+const EVERY_MINUTES = 1;
+/** Each from another shop, so a shop sees one visit per round at most. */
+const BATCH = 10;
+const PARALLEL = 4;
 /** Under 24 hours, so an offer doesn't slip to a later time every day. */
 const RECHECK_HOURS = 20;
 const RULES_MINUTES = 10;
@@ -17,7 +19,8 @@ const settings = () => chrome.storage.local.get({ token: '', tables: null, enabl
 async function schedule() {
   const { token, enabled } = await settings();
   if (!token || !enabled) return chrome.alarms.clear(ALARM);
-  if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { delayInMinutes: 0.5, periodInMinutes: EVERY_MINUTES });
+  // An update may have changed the pace.
+  if ((await chrome.alarms.get(ALARM))?.periodInMinutes !== EVERY_MINUTES) await chrome.alarms.create(ALARM, { delayInMinutes: 0.5, periodInMinutes: EVERY_MINUTES });
 }
 
 /** Product sizes and shop selectors, kept for a few minutes to spare Notion. */
@@ -43,24 +46,36 @@ function run(byHand) {
     if (!token || (!enabled && !byHand)) return { checked: 0 };
     let checked = 0;
     try {
-      await closeLeftoverTab();
+      await closeLeftoverTabs();
       const due = await dueOffers(token, tables.offers.id, new Date(Date.now() - RECHECK_HOURS * 3600000));
       const batch = pickBatch(due, BATCH, hostKey);
       if (batch.length) {
         const rules = await rulesFor(token, tables, byHand);
-        for (const offer of batch) {
-          // Signed out or paused halfway: stop, and don't write with the old token.
-          const current = await settings();
-          if (current.token !== token || (!current.enabled && !byHand)) return { checked };
-          const sizes = offer.products.map((id) => rules.sizes[id]).filter(Boolean).join(', ');
-          const result = await checkPage(offer.url, sizes, rules.shops[hostKey(offer.url)]);
-          // Without a connection every shop is "unreachable", which says nothing about the offer.
-          if (result.status === 'unreachable' && !navigator.onLine) throw new NotionError('offline', 'No connection');
-          const decision = decide(offer, result, Boolean(sizes));
-          await saveOffer(token, offer.id, toProperties(decision, new Date()));
-          await remember(offer, decision);
-          checked++;
-        }
+        let stopped = false;
+        const work = async () => {
+          while (batch.length && !stopped) {
+            const offer = batch.shift();
+            const sizes = offer.products.map((id) => rules.sizes[id]).filter(Boolean).join(', ');
+            const result = await checkPage(offer.url, sizes, rules.shops[hostKey(offer.url)]);
+            // Without a connection every shop is "unreachable", which says nothing about the offer.
+            if (result.status === 'unreachable' && !navigator.onLine) throw new NotionError('offline', 'No connection');
+            // Signed out or paused meanwhile: stop, and don't write with the old token.
+            const current = await settings();
+            if (current.token !== token || (!current.enabled && !byHand)) stopped = true;
+            if (stopped) return;
+            const decision = decide(offer, result, Boolean(sizes));
+            await saveOffer(token, offer.id, toProperties(decision, new Date()));
+            await remember(offer, decision);
+            checked++;
+          }
+        };
+        const done = await Promise.allSettled(Array.from({ length: PARALLEL }, () => work().catch((error) => {
+          stopped = true;
+          throw error;
+        })));
+        const failed = done.find((one) => one.status === 'rejected');
+        if (failed) throw failed.reason;
+        if (stopped) return { checked };
       }
       await chrome.storage.local.set({ lastCheck: Date.now() });
       await showProblem(null);
@@ -73,11 +88,12 @@ function run(byHand) {
   });
 }
 
-async function remember(offer, decision) {
+// One at a time, or two offers finishing together would overwrite each other.
+const remember = (offer, decision) => navigator.locks.request('history', async () => {
   const { history } = await settings();
   const entry = { at: Date.now(), title: offer.title, url: offer.url, shop: hostKey(offer.url), status: decision.status, price: decision.price ?? null, from: decision.change?.from ?? null };
   await chrome.storage.local.set({ history: [entry, ...history].slice(0, HISTORY) });
-}
+});
 
 async function connect(token) {
   try {
