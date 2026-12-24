@@ -16,8 +16,7 @@ Notion is the only link between the two:
 | Field in Aanbiedingen | Written by | Meaning |
 | --- | --- | --- |
 | `Aanbieding`, `Product`, `Link` | agent | Title, relation to the product, address of the product page |
-| `Prijs` | agent | Total delivered to Belgium, VAT and shipping included |
-| `Geverifieerd` | agent | Ticked when variant, size, stock and that total were confirmed on the site |
+| `Prijs` | agent | Total delivered to Belgium, VAT and shipping included, as confirmed on the site. Empty when it couldn't be confirmed |
 | `Artikelprijs`, `Vorige artikelprijs`, `Prijs gewijzigd op` | extension | Price on the page without shipping, the one before it, and when it changed |
 | `Laatst gecontroleerd`, `Controle`, `Controledetail` | extension | When it last looked, the outcome, and the reason |
 
@@ -53,7 +52,7 @@ For a shop that isn't among the offers yet, also test whether its price can be r
 
 Report offers whose `Prijs gewijzigd op` is since the last report (view "Werk voor agent"), new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
 
-`Artikelprijs` has no shipping in it. When it changed, work out the delivered total again, update `Prijs`, and only then compare shops. Present an offer without `Geverifieerd` as unconfirmed.
+`Artikelprijs` has no shipping in it. When it changed, work out the delivered total again, update `Prijs`, and only then compare shops. Present an offer without `Prijs` as unconfirmed.
 
 # Finding a price selector
 
