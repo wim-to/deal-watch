@@ -27,7 +27,7 @@ Only webshops are in scope, not second-hand marketplaces.
 
 ## 1. Repair
 
-Go through every offer whose `Controle` needs attention (view "Werk voor agent"). Group them by shop, as one fix usually covers all offers of a shop.
+Go through every offer whose `Controle` needs attention. The view "Werk voor agent" lists them, together with the price changes of the last week. Group them by shop, as one fix usually covers all offers of a shop.
 
 - **Selector nodig**: find a selector, see below.
 - **Te controleren**: open the page and read `Controledetail`.
@@ -39,7 +39,7 @@ Go through every offer whose `Controle` needs attention (view "Werk voor agent")
 
 After a fix, clear `Laatst gecontroleerd` and `Controle` on the affected offers. The extension then takes them first.
 
-This step is done when every offer in the view was fixed or is named in the report with the reason.
+This step is done when every such offer was fixed or is named in the report with the reason.
 
 ## 2. Discover
 
@@ -51,7 +51,7 @@ For a shop that isn't among the offers yet, also test whether its price can be r
 
 ## 3. Report
 
-Report offers whose `Prijs gewijzigd op` is since the last report, new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
+Report offers whose `Prijs gewijzigd op` is since the last report (view "Werk voor agent"), new offers, and offers that came back in stock (`Controledetail` says "Weer op voorraad"). Lead with the cheapest confirmed delivered price per product.
 
 `Artikelprijs` has no shipping in it. When it changed, work out the delivered total again, update `Prijs`, and only then compare shops. Present an offer without `Geverifieerd` as unconfirmed.
 
@@ -76,4 +76,3 @@ Save one row per domain in Shops:
 - `Domein`: without `www.`, for example `amazon.de`. Each country domain is a shop of its own.
 - `Prijsselector`: the CSS selector. To read an attribute, add it after an @: `meta[itemprop="price"]@content`.
 - `Uitverkocht-selector`: optional; something that exists only when the product can't be bought.
-- `Tabblad nodig`: tick it when the price is missing from the page's source and only appears once scripts have run.

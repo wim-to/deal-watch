@@ -47,11 +47,11 @@ const offers = Object.keys(SHOPS).map((host) => ({
   },
 }));
 const product = (id, sizes) => ({ id, properties: { Maten: { rich_text: text(sizes) } } });
-const shop = (host, price, tab = false) => ({ id: host, properties: { Domein: { title: text(host) }, Prijsselector: { rich_text: text(price) }, 'Uitverkocht-selector': { rich_text: [] }, 'Tabblad nodig': { checkbox: tab } } });
+const shop = (host, price) => ({ id: host, properties: { Domein: { title: text(host) }, Prijsselector: { rich_text: text(price) }, 'Uitverkocht-selector': { rich_text: [] } } });
 const tables = {
   offers: ['Aanbiedingen', offers],
   products: ['Producten', [product('shoe', '42, 42 2/3'), product('bag', '')]],
-  shops: ['Shops', [shop('selector.test', '.now'), shop('script.test', '.now', true)]],
+  shops: ['Shops', [shop('selector.test', '.now'), shop('script.test', '.now')]],
 };
 const saved = {};
 
