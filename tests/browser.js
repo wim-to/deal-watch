@@ -363,6 +363,17 @@ try {
     'size-ids.test': '',
   }));
 
+  // Chrome never answers when a tab is closed; the rest goes on.
+  for (const id of ['wall.test', 'simple.test', 'drop.test']) delete saved[id];
+  refuse = '';
+  await worker.evaluate(async () => {
+    await chrome.storage.session.remove(['visits', 'skips']);
+    chrome.tabs.remove = () => new Promise(() => {});
+  });
+  await page.click('#check');
+  await page.waitForSelector('#check:not([disabled])', { timeout: 50000 });
+  assert.equal(saved['simple.test'].Controle.select.name, 'OK');
+
   // Checked just now, so due again only once the interval is over.
   await page.selectOption('#every', '6');
   await page.waitForFunction(() => chrome.storage.local.get().then(({ every, left }) => every === 6 && !left));
