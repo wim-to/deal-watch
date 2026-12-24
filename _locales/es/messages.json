@@ -42,10 +42,10 @@
     "message": "Comprobar"
   },
   "checking": {
-    "message": "Comprobando… Puedes cerrar esta ventana; seguirá más despacio."
+    "message": "Comprobando todas las ofertas… Puedes cerrar esta ventana."
   },
-  "nothingDue": {
-    "message": "Todo está al día."
+  "upToDate": {
+    "message": "Todo está al día"
   },
   "statusSoldOut": {
     "message": "Agotado"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Algo salió mal: $1"
   },
-  "progress": {
-    "message": "$1 de $2 ofertas comprobadas"
+  "left": {
+    "message": "Por comprobar: $1"
+  },
+  "every": {
+    "message": "Frecuencia"
+  },
+  "every6": {
+    "message": "Cada 6 horas"
+  },
+  "every12": {
+    "message": "Cada 12 horas"
+  },
+  "every24": {
+    "message": "Cada día"
+  },
+  "every48": {
+    "message": "Cada 2 días"
+  },
+  "every168": {
+    "message": "Cada semana"
   }
 }

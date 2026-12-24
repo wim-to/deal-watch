@@ -42,10 +42,10 @@
     "message": "Check now"
   },
   "checking": {
-    "message": "Checking… You can close this window; it continues more slowly."
+    "message": "Checking all offers… You can close this window."
   },
-  "nothingDue": {
-    "message": "Everything is up to date."
+  "upToDate": {
+    "message": "Everything is up to date"
   },
   "statusSoldOut": {
     "message": "Sold out"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Something went wrong: $1"
   },
-  "progress": {
-    "message": "$1 of $2 offers checked"
+  "left": {
+    "message": "$1 left to check"
+  },
+  "every": {
+    "message": "How often"
+  },
+  "every6": {
+    "message": "Every 6 hours"
+  },
+  "every12": {
+    "message": "Every 12 hours"
+  },
+  "every24": {
+    "message": "Every day"
+  },
+  "every48": {
+    "message": "Every 2 days"
+  },
+  "every168": {
+    "message": "Every week"
   }
 }

@@ -42,10 +42,10 @@
     "message": "Vérifier"
   },
   "checking": {
-    "message": "Vérification en cours… Vous pouvez fermer cette fenêtre, elle continuera plus lentement."
+    "message": "Vérification de toutes les offres… Vous pouvez fermer cette fenêtre."
   },
-  "nothingDue": {
-    "message": "Tout est à jour."
+  "upToDate": {
+    "message": "Tout est à jour"
   },
   "statusSoldOut": {
     "message": "Épuisé"
@@ -77,7 +77,25 @@
   "problemOther": {
     "message": "Un problème est survenu : $1"
   },
-  "progress": {
-    "message": "$1 offres vérifiées sur $2"
+  "left": {
+    "message": "Encore $1 à vérifier"
+  },
+  "every": {
+    "message": "Fréquence"
+  },
+  "every6": {
+    "message": "Toutes les 6 heures"
+  },
+  "every12": {
+    "message": "Toutes les 12 heures"
+  },
+  "every24": {
+    "message": "Chaque jour"
+  },
+  "every48": {
+    "message": "Tous les 2 jours"
+  },
+  "every168": {
+    "message": "Chaque semaine"
   }
 }
