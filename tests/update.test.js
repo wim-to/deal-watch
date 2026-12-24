@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hostKey, STATUS } from '../lib/notion.js';
-import { decide, pickBatch, toProperties } from '../lib/update.js';
+import { decide, isChoice, pickBatch, toProperties } from '../lib/update.js';
 import { allowed, siteOf } from '../lib/check.js';
 
 const offer = { price: 100, total: 106, status: STATUS.ok };
@@ -83,4 +83,9 @@ test('only public https pages', () => {
 test('which addresses are one site', () => {
   for (const [a, b] of [['www.fnc.be', 'fnc.be'], ['www.amazon.com.be', 'amazon.com.be'], ['nl.hardloop.com', 'www.hardloop.com']]) assert.equal(siteOf(`https://${a}/x`), siteOf(`https://${b}/`));
   for (const [a, b] of [['a.co.uk', 'b.co.uk'], ['shop.be', 'shop.nl']]) assert.notEqual(siteOf(`https://${a}/`), siteOf(`https://${b}/`));
+});
+
+test('a volume is not a size to choose', () => {
+  for (const sizes of ['12 l', '10 l, 10 liter', '']) assert.equal(isChoice(sizes), false, sizes);
+  for (const sizes of ['42, 42 2/3', 'S', '41 mm']) assert.equal(isChoice(sizes), true, sizes);
 });

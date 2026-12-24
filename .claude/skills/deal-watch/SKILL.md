@@ -9,7 +9,7 @@ The browser extension in this repository rereads the price of every known offer 
 
 Notion is the only link between the two:
 
-- **Producten** (database Deals): what to look for. `Variant` describes the accepted version, `Maten` lists the accepted EU sizes, separated by commas; empty means size doesn't matter.
+- **Producten** (database Deals): what to look for. `Variant` describes the accepted version, `Maten` lists the accepted EU sizes, separated by commas; empty means size doesn't matter. In `Controledetail`, "Maat niet gecontroleerd" means the page told nothing the extension could read about the size, and "Maat staat in de lijst" that the shop offers it without saying whether it is in stock; check the size yourself before reporting such an offer as a deal.
 - **Aanbiedingen** (database Deals): one row per product page.
 - **Shops** (database Deals): how to read a shop, only for shops where the automatic way fails.
 
