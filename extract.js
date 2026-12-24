@@ -444,7 +444,9 @@
 
   const SIZE_WORD = /size|maat|maten|taille|pointure|gr(?:ö|oe)(?:ß|ss)e|talla|taglia|velikost|velkost/i;
   const NO_STOCK = /sold ?out|out of stock|unavailable|not available|uitverkocht|niet (?:op voorraad|leverbaar|beschikbaar)|épuisé|indisponible|rupture|ausverkauft|nicht (?:verfügbar|lieferbar|auf lager)|agotado|esaurito|non disponibile/i;
-  const NO_STOCK_NAME = /(?:^|[-_])(?:disabled|unavailable|sold-?out|out-?of-?stock|no-?stock|oos|not-available|uitverkocht)(?:$|[-_])/i;
+  const NO_STOCK_NAME = /(?:^|[-_])(?:disabled|unavailable|sold-?out|out-?(?:of-?)?stock|no-?stock|agotado|oos|not-available|uitverkocht)(?:$|[-_])/i;
+
+  const IN_STOCK = /(?<![a-zà-ü])(?:in stock|op voorraad|auf lager|en stock|last (?:piece|one|pair)|laatste (?:stuk|paar))\b/i;
 
   /** Sizes with whether they can be bought: true, false, or null when the page doesn't say. */
   function mergeSize(sizes, size, available) {
@@ -500,6 +502,54 @@
     return sizes;
   }
 
+  /** What shops keep about their sizes in scripts. The patterns are those of a few common shop systems. */
+  function scriptSizes(doc) {
+    const sizes = new Map();
+    const buyable = new Map();
+    for (const script of doc.querySelectorAll('script:not([src])')) {
+      if (!/isBuyable|purchasable|configurableOptions/.test(script.textContent)) continue;
+      const data = script.textContent.replaceAll('\\"', '"').replaceAll('\\/', '/');
+      for (const [, stock, label] of data.matchAll(/"isBuyable":(true|false)[^{}]{0,300}"variantSpecifications":\{[^{}]{0,300}?"Size":"([^"]{1,40})"/g)) {
+        inTime();
+        for (const size of euSizes(label)) mergeSize(sizes, size, stock === 'true');
+      }
+      for (const [, options, name] of data.matchAll(/"values":\[((?:\{[^{}[\]]*\},?)+)\],"attributeCode":"([^"]*)"/g)) {
+        inTime();
+        if (SIZE_WORD.test(name)) for (const [, label] of options.matchAll(/"storeLabel":"([^"]*)"/g)) for (const size of euSizes(label)) mergeSize(sizes, size, null);
+      }
+      // These name the button of the size by its number.
+      for (const [, stock, values] of data.matchAll(/"purchasable":(true|false),"values":\{([^{}]*)\}/g)) {
+        inTime();
+        for (const [, id] of values.matchAll(/:"?(\d+)/g)) buyable.set(id, buyable.get(id) || stock === 'true');
+      }
+    }
+    if (buyable.size) for (const el of doc.querySelectorAll('[data-id][data-content]')) if (buyable.has(el.dataset.id)) for (const size of euSizes(el.dataset.content)) mergeSize(sizes, size, buyable.get(el.dataset.id));
+    return sizes;
+  }
+
+  /**
+   * Only sizes such as 11.5 are left. Whether that is UK or US isn't clear, but a men's 42 is between
+   * 7 and 10 in both, at every brand.
+   */
+  function farFromWanted(doc, wanted) {
+    if (/women|dames|femme|damen|mujer|donna|kids|kinder|junior|enfant/i.test(`${doc.title} ${doc.querySelector('h1')?.textContent.slice(0, 300)}`)) return false;
+    const left = [];
+    for (const el of doc.querySelectorAll('select option, a[data-size], button[data-size]')) {
+      inTime();
+      const select = el.closest('select');
+      if (select && !SIZE_WORD.test([select.id, select.name, select.getAttribute('aria-label')].join(' '))) continue;
+      const text = (el.dataset.size ?? el.textContent).trim();
+      if (select && !el.value) continue;
+      // Any other kind of size, and this says nothing.
+      if (!/^\d{1,2}(?:[.,]5)?$/.test(text)) return false;
+      const size = Number(text.replace(',', '.'));
+      if (size < 3 || size > 17) return false;
+      if (!el.disabled && el.dataset.stock !== '0' && !shownSoldOut(el, el.parentElement)) left.push(size);
+    }
+    const eu = wanted.map((size) => parseInt(size, 10));
+    return left.length > 0 && eu.every((size) => size >= 39 && left.every((one) => one < size - 35 || one > size - 32 + 0.5));
+  }
+
   /** Whether an element, or something between it and the list it is in, is shown as sold out. */
   function shownSoldOut(el, top, orDisabled = true) {
     const input = el.localName === 'label' ? el.control ?? null : null;
@@ -552,7 +602,10 @@
       while (top && inside.has(top) && inside.get(top).size < 2) top = top.parentElement;
       if (!top || !inside.has(top)) continue;
       if (!groups.has(top)) groups.set(top, new Map());
-      const available = entry.soldOut || shownSoldOut(entry.el, top) ? false : null;
+      let item = entry.el;
+      while (item.parentElement !== top) item = item.parentElement;
+      const said = item.textContent.slice(0, 400);
+      const available = entry.soldOut || shownSoldOut(entry.el, top) ? false : IN_STOCK.test(said) && !NO_STOCK.test(said) ? true : null;
       if (available === false && (entry.soldOut || shownSoldOut(entry.el, top, false))) sure.add(top);
       entry.sizes.forEach((size) => mergeSize(groups.get(top), size, available));
     }
@@ -564,7 +617,7 @@
     };
     // Loose numbers only count as sizes when there are several, or when the page calls them sizes.
     // A list that is disabled as a whole can be waiting for a colour to be chosen.
-    for (const [top, sizes] of groups) if (!sure.has(top) && ![...sizes.values()].includes(null)) for (const size of sizes.keys()) sizes.set(size, null);
+    for (const [top, sizes] of groups) if (!sure.has(top) && [...sizes.values()].every((available) => available === false)) for (const size of sizes.keys()) sizes.set(size, null);
     const lists = [...groups].filter(([top, sizes]) => sizes.size >= 3 || (sizes.size === 2 && named(top)));
     const heading = doc.querySelector('h1');
     const [, first] = lists.find(([top]) => !heading || heading.compareDocumentPosition(top) & 4) ?? lists[0] ?? [];
@@ -585,10 +638,20 @@
       // An address at Amazon is of one size.
       const chosen = [...doc.querySelectorAll('#variation_size_name .selection, #native_dropdown_selected_size_name option:checked, #inline-twister-expanded-dimension-text-size_name, #productTitle')]
         .flatMap((el) => euSizes(el.id === 'productTitle' ? textOf(el).match(/\b\d{2}(?:[.,]\d+|\s[12]\/3)?\s*eur?\b/i)?.[0] : textOf(el)));
+      if (!chosen.length) {
+        // The page lists every address of this product with its size.
+        const asin = url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1];
+        for (const script of asin ? doc.querySelectorAll('script:not([src])') : []) {
+          const list = script.textContent.match(/"dimensionValuesDisplayData"\s*:\s*\{[^{}]*\}/)?.[0];
+          const values = list?.match(new RegExp(`"${asin}"\\s*:\\s*\\[([^\\]]*)\\]`))?.[1] ?? '';
+          for (const [, value] of values.matchAll(/"([^"]*)"/g)) chosen.push(...euSizes(value));
+        }
+      }
       return chosen.length && accepted(wanted, chosen).includes(chosen[0]) ? { ...result, sizeSeen: true } : result;
     }
-    const sizes = [magentoSizes, wooSizes, pickerSizes].map((read) => read(doc)).find((found) => found.size);
+    const sizes = [magentoSizes, wooSizes, scriptSizes, pickerSizes].map((read) => read(doc)).find((found) => found.size);
     if (!sizes) {
+      if (farFromWanted(doc, wanted)) return { status: 'soldout', reason: 'size', source: result.source };
       // A page for one size names it in the heading.
       const single = textOf(doc.querySelector('h1') ?? doc.createElement('p')).match(/\beur?\s*\d{2}(?:[.,]\d+|\s[12]\/3)?|\b\d{2}(?:[.,]\d+|\s[12]\/3)?\s*eur?\b/i);
       return single && wanted.includes(normalizeSize(single[0])) ? { ...result, sizeSeen: true } : result;

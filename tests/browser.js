@@ -34,6 +34,15 @@ const SHOPS = {
   'size-woo.test': () => simple(70) + `<form class="variations_form" data-product_variations='${JSON.stringify([['42-2-3', true], ['43', false]].map(([size, stock]) => ({ attributes: { attribute_pa_size: size }, is_in_stock: stock })))}'></form>`,
   // Only there once the shop's script has run, and other products first.
   'size-script.test': () => simple(70) + `<div id="p"></div><script>setTimeout(() => { p.innerHTML = '<ul class="maten"><li><button>41</button></li><li><button>42</button></li><li><button disabled>43</button></li></ul>' }, 800)</script>`,
+  'size-far.test': () => simple(95) + '<div>Größenauswahl <a href="#" data-size="11.5">11.5</a></div>',
+  'size-near.test': () => simple(95) + '<div>Größenauswahl <a href="#" data-size="8.5">8.5</a> <a href="#" data-size="11.5">11.5</a></div>',
+  'size-presta.test': () => simple(70) + '<ul id="group_8"><li class="out-stock"><label><input type="radio"><span>41</span></label></li><li><label><input type="radio"><span>42</span></label></li><li class="out-stock"><label><input type="radio"><span>43</span></label></li></ul>',
+  'size-said.test': () => simple(70) + ['41', '42', '43'].map((size) => `<a href="#${size}"><b>EUR ${size}</b><i hidden>in stock</i></a>`).join(''),
+  'size-graphql.test': () => simple(70) + `<script>push("${JSON.stringify({ configurableOptions: [{ values: ['40 2/3', '43 1/3', '46'].map((storeLabel) => ({ id: 'x', storeLabel, swatchData: null })), attributeCode: 'shoe_size_eu_axis' }] }).replaceAll('"', '\\"')}")</script>`,
+  'size-buyable.test': () => simple(70) + `<script>data = JSON.parse('${JSON.stringify([['42', false], ['42 ⅔', true]].map(([Size, isBuyable]) => ({ isBuyable, stockStatus: 'x', variantSpecifications: { Size } })))}')</script>`,
+  'size-ids.test': () => simple(70) + '<button data-id="7" data-content="42">42</button><button data-id="8" data-content="43">43</button><script>data = {"x":[{"id":1,"purchasable":true,"values":{"74":7,"98":1}},{"id":2,"purchasable":false,"values":{"74":8,"98":1}}]}</script>',
+  // Chrome's own style tells more than the page as text.
+  'size-styled.test': () => simple(70) + `<style>.x1 { text-decoration: line-through }</style>${buttons([['41'], ['42', 'x1'], ['43']])}`,
   'size-none.test': () => simple(70) + '<table><tr><td>41</td></tr><tr><td>42</td></tr><tr><td>43</td></tr></table>',
   'soldout.test': () => simple(80, 'OutOfStock'),
   'selector.test': () => '<s class="old">€ 120,00</s> <b class="now">€ 99,95</b>',
@@ -125,7 +134,7 @@ const tables = {
 const saved = {};
 const retried = new Set();
 const detail = (id) => saved[id]?.Controledetail.rich_text[0]?.text.content ?? '';
-const readAgain = (id) => saved[id]?.Controle.select.name === 'Selector nodig' || detail(id).includes('Maat niet gecontroleerd');
+const readAgain = (id) => saved[id]?.Controle.select.name === 'Selector nodig' || /Maat (niet gecontroleerd|staat in de lijst)/.test(detail(id));
 let busy = 1; // Notion is busy once, at the first save.
 let refuse = null;
 
@@ -249,6 +258,14 @@ try {
     'size-woo.test': ['OK', 70],
     'size-script.test': ['OK', 70],
     'size-none.test': ['OK', 70],
+    'size-far.test': ['Uitverkocht', null],
+    'size-near.test': ['OK', 95],
+    'size-presta.test': ['OK', 70],
+    'size-said.test': ['OK', 70],
+    'size-graphql.test': ['Uitverkocht', null],
+    'size-buyable.test': ['OK', 70],
+    'size-ids.test': ['OK', 70],
+    'size-styled.test': ['Uitverkocht', null],
     'soldout.test': ['Uitverkocht', null],
     'selector.test': ['OK', 99.95],
     'unknown.test': ['Selector nodig', null],
@@ -339,6 +356,11 @@ try {
     'size-woo.test': '',
     'size-script.test': '',
     'size-none.test': 'Maat niet gecontroleerd.',
+    'size-near.test': 'Maat niet gecontroleerd.',
+    'size-presta.test': '',
+    'size-said.test': '',
+    'size-buyable.test': '',
+    'size-ids.test': '',
   }));
 
   // Checked just now, so due again only once the interval is over.
