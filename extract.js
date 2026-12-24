@@ -5,6 +5,15 @@
 // answer is "ambiguous" and the shop needs a price selector.
 (() => {
   const MAX_TEXT = 1000;
+  const MAX_PRICE = 100000;
+  const MAX_MS = 3000;
+
+  /** A page made to be slow would freeze the popup and every other check, so reading it is given up. */
+  let deadline = Infinity;
+  const inTime = () => {
+    if (Date.now() > deadline) throw new Error('This page takes too long to read');
+  };
+
   const distinct = (values) => [...new Set(values)];
 
   // --- Prices ---------------------------------------------------------------
@@ -18,6 +27,8 @@
     return Number(whole.replace(/\D/g, '') + (decimals ? '.' + decimals[1] : ''));
   }
 
+  const sane = (price) => (price > 0 && price < MAX_PRICE ? price : null);
+
   /** The one price in a text, or null when there is none or more than one. */
   function parsePrice(text) {
     const given = String(text ?? '').replace(/[\s\u00a0\u202f]+/g, ' ');
@@ -28,16 +39,16 @@
       .trim();
     // Euros and cents in separate elements: "49 99".
     const split = clean.match(/^\D*(\d+) (\d{2})\D*$/);
-    if (split) return Number(`${split[1]}.${split[2]}`);
+    if (split) return sane(Number(`${split[1]}.${split[2]}`));
     const prices = distinct((clean.match(NUMBER) || []).map(toNumber).filter((n) => n > 0));
-    return prices.length === 1 ? prices[0] : null;
+    return prices.length === 1 ? sane(prices[0]) : null;
   }
 
   /** A price in structured data: a number, or a string with a decimal point. */
   function structuredPrice(value) {
-    if (typeof value === 'number') return value > 0 ? value : null;
+    if (typeof value === 'number') return sane(value);
     const text = String(value ?? '').trim();
-    if (/^\d+(\.\d+)?$/.test(text)) return Number(text) || null;
+    if (/^\d+(\.\d+)?$/.test(text)) return sane(Number(text));
     return parsePrice(text);
   }
 
@@ -62,6 +73,7 @@
 
   /** The text of an element, with cents in their own element kept apart: 49<sup>95</sup> is "49 95". */
   function textOf(el) {
+    inTime();
     let text = '';
     // Longer than any price or heading; a page can hold millions of tiny elements.
     let left = 5000;
@@ -97,7 +109,7 @@
 
   /** Wanted sizes, as someone types them: "42, 42 2/3", "Maat 42 en 43". */
   const parseSizes = (text) =>
-    distinct(String(text ?? '').split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
+    distinct(String(text ?? '').slice(0, 500).split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
 
   /** "X Ultra 360 - 42 / Black", as Shopify names its variants: the name, the size and the rest. */
   function variantName(name) {
@@ -132,6 +144,7 @@
 
   /** Every size a product or offer names; some shops list all of them on one offer. */
   function sizesOf(node) {
+    inTime();
     const named = list(node?.additionalProperty).filter((property) => /size|maat|taille|größe|groesse|talla|taglia/i.test(String(property?.name ?? '')));
     const values = [...list(node?.size), ...named.flatMap((property) => list(property.value))];
     const found = distinct(values.map((value) => normalizeSize(text(value))).filter(Boolean));
@@ -163,8 +176,8 @@
       if (!offer || typeof offer !== 'object') continue;
       const base = {
         sizes: [sizesOf(offer), sizesOf(offer.itemOffered), sizesOf(product)].find((sizes) => sizes.length) ?? [],
-        url: String(offer.url ?? product.url ?? inheritedUrl ?? '').replace(/&amp;/g, '&') || null,
-        color: String(text(list(offer.color ?? product.color)[0]) ?? variantName(offer.name ?? product.name)?.color ?? '').trim() || null,
+        url: String(offer.url ?? product.url ?? inheritedUrl ?? '').slice(0, 2000).replace(/&amp;/g, '&') || null,
+        color: String(text(list(offer.color ?? product.color)[0]) ?? variantName(offer.name ?? product.name)?.color ?? '').slice(0, 100).trim() || null,
         available: availability(offer.availability),
       };
       if (isType(offer, /AggregateOffer/)) {
@@ -186,7 +199,7 @@
     return found;
   }
 
-  const plainName = (name) => String(text(name) ?? '').slice(0, 300).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const plainName = (name) => inTime() ?? String(text(name) ?? '').slice(0, 300).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
   /** The product's name without a size at the end, so that its variants share one name. */
   const familyName = (product) => plainName(variantName(product.name)?.name ?? (sizeFromName(product.name) ? String(product.name).slice(-300).replace(/\s*(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?\s*$/i, '') : product.name));
@@ -234,6 +247,7 @@
   const query = (url) => [...url.searchParams].filter(([key]) => !/^(utm_|gclid|gbraid|wbraid|fbclid|msclkid|srsltid)/i.test(key)).map((pair) => pair.join('=')).sort().join('&');
 
   function samePage(url, pageUrl, withQuery) {
+    inTime();
     try {
       const a = new URL(url, pageUrl);
       const b = new URL(pageUrl);
@@ -270,7 +284,10 @@
     const exact = pool.filter((offer) => samePage(offer.url, pageUrl, true));
     if (exact.some((offer) => offer.available !== false) || (exact.length && !sizeSeen)) pool = exact;
     // The address is of a wanted size that is sold out; another wanted size in that colour counts too.
-    else if (exact.length) pool = pool.filter((offer) => exact.some(({ color }) => color === offer.color));
+    else if (exact.length) {
+      const colors = new Set(exact.map(({ color }) => color));
+      pool = pool.filter((offer) => colors.has(offer.color));
+    }
     const buyable = pool.filter((offer) => offer.available !== false);
     if (!buyable.length) return { status: 'soldout', sizeSeen };
     const priced = buyable.filter((offer) => offer.price);
@@ -282,9 +299,10 @@
     const bySize = new Map();
     for (const offer of priced) {
       const size = sizesOfOffer(offer).join();
-      bySize.set(size, [...(bySize.get(size) || []), offer.price]);
+      if (!bySize.has(size)) bySize.set(size, new Set());
+      bySize.get(size).add(offer.price);
     }
-    const mixed = [...bySize.values()].some((prices) => distinct(prices).length > 1);
+    const mixed = [...bySize.values()].some((prices) => prices.size > 1);
     const several = mixed || (!sizeSeen && distinct(priced.map((offer) => offer.price)).length > 1);
     const byColor = priced.every((offer) => offer.color) && (sizeSeen || !wanted.length);
     if (several && !byColor) {
@@ -374,6 +392,7 @@
     const own = (el) => el.closest(PRODUCT) === product;
     const read = (el) => el && (el.getAttribute('content') ?? el.getAttribute('href') ?? textOf(el));
     const first = (el, name) => {
+      inTime();
       const offer = el.closest('[itemtype*="Offer"]');
       return offer?.querySelector(`[itemprop="${name}"]`) ?? [...product.querySelectorAll(`[itemprop="${name}"]`)].find((other) => own(other) && !other.closest('[itemtype*="Offer"]'));
     };
@@ -410,7 +429,19 @@
    * @returns {{status: 'ok'|'soldout'|'ambiguous'|'selector'|'none'|'blocked', price?: number,
    *   currency?: string|null, source?: string, sizeSeen?: boolean, reason?: string}}
    */
-  function extract(doc, { url, sizes = '', rule = {} }) {
+  function extract(doc, options) {
+    deadline = Date.now() + MAX_MS;
+    try {
+      return read(doc, options);
+    } catch (error) {
+      console.warn(error);
+      return { status: 'none' };
+    } finally {
+      deadline = Infinity;
+    }
+  }
+
+  function read(doc, { url, sizes = '', rule = {} }) {
     const wanted = parseSizes(sizes);
     const blocks = [...doc.querySelectorAll('script[type="application/ld+json" i]')].map((el) => el.textContent);
     const heading = textOf(doc.querySelector('h1') ?? doc.createElement('p'));

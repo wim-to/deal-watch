@@ -58,6 +58,9 @@ const SHOPS = {
   'cents.test': () => '<div class="now">€ 99<sup>95</sup></div>',
   // A heading of very many tiny elements.
   'nodes.test': () => `<h1>${'1<b></b>'.repeat(150000)}</h1>${simple(75)}`,
+  // Data made to be slow: every offer looks at every property.
+  'heavy.test': () => ld({ '@type': 'Product', additionalProperty: Array(20000).fill({ name: 'size', value: 'x' }), offers: Array(20000).fill({ price: 1 }) }),
+  'infinite.test': () => ld({ '@type': 'Product', offers: { price: '9'.repeat(400), priceCurrency: 'EUR' } }),
   'robot.test': () => ({ body: '<!DOCTYPE html><title>Robotstofzuiger X1</title><div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p></div>' }),
   'elsewhere.test': () => ({ code: 302, headers: { Location: 'https://www.simple.test/p/1' }, body: '' }),
   // A download is anonymous.
@@ -240,6 +243,8 @@ try {
     'carousel.test': ['OK', 95],
     'cents.test': ['OK', 99.95],
     'nodes.test': ['OK', 75],
+    'heavy.test': ['Selector nodig', null],
+    'infinite.test': ['Selector nodig', null],
     'robot.test': ['OK', 80],
     'elsewhere.test': ['Te controleren', null],
     'cookie.test': ['OK', 60],

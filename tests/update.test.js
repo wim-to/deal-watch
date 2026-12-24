@@ -34,6 +34,10 @@ test('an unlikely price is held back', () => {
   }
 });
 
+test('a result without a price is not OK', () => {
+  assert.equal(decide(offer, ok(null), false).status, STATUS.selector);
+});
+
 test('other currencies are not written as euros', () => {
   assert.deepEqual(decide(offer, ok(85, { currency: 'GBP' }), false), { status: STATUS.review, detail: 'Prijs in GBP: 85.' });
 });

@@ -187,3 +187,7 @@ test('data without a price does not hide the shop\'s own', () => {
   page[1].name = 'Y';
   assert.equal(read(page).status, 'ambiguous');
 });
+
+test('impossible prices are no prices', () => {
+  for (const price of [1e999, 'Infinity', '9'.repeat(400), -5, 0]) assert.equal(read({ '@type': 'Product', offers: offer(price) }).status, 'none', String(price).slice(0, 10));
+});
