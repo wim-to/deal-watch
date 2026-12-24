@@ -36,4 +36,4 @@ npm run test:browser
 
 ## Privacy
 
-No server and no analytics. The extension talks to Notion and to the shops in your own list, first without cookies, and in a tab as a normal visit when that isn't enough. The Notion token stays in this browser's local storage and is not readable by websites. Access to all https sites is needed because the agent keeps adding new shops; the extension only opens addresses in your list.
+No server and no analytics. The extension talks to Notion and to the shops in your own list, first without cookies, and in a tab as a normal visit when that isn't enough. The Notion token stays in this browser's local storage and is not readable by websites. Access to all https sites is needed because the agent keeps adding new shops; the extension only opens addresses in your list, and where those redirect to.

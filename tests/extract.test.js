@@ -191,3 +191,35 @@ test('data without a price does not hide the shop\'s own', () => {
 test('impossible prices are no prices', () => {
   for (const price of [1e999, 'Infinity', '9'.repeat(400), -5, 0]) assert.equal(read({ '@type': 'Product', offers: offer(price) }).status, 'none', String(price).slice(0, 10));
 });
+
+test('a model name that ends in a number keeps its size', () => {
+  assert.equal(sizeFromName('Nike Pegasus 41 - 42'), '42');
+  assert.equal(sizeFromName('Kayano 31 / 42'), '42');
+  assert.equal(normalizeSize('42-43 EU'), null);
+  assert.equal(normalizeSize('EU 42 - 43'), null);
+});
+
+test('another variant does not stand in for the sold-out one of the address', () => {
+  const variant = (size, price, stock, id) => ({ '@type': 'Product', size, offers: offer(price, { availability: stock, url: `/x?v=${id}` }) });
+  const page = (second) => [JSON.stringify({ '@type': 'ProductGroup', hasVariant: [variant('42', 90, 'OutOfStock', 1), second] })];
+  const url = 'https://shop.be/x?v=1';
+  assert.equal(choose(jsonLdOffers(page(variant('42', 70, 'InStock', 2)), url), ['42'], url).status, 'soldout');
+  assert.equal(choose(jsonLdOffers(page(variant('42 2/3', 90, 'InStock', 2)), url), ['42', '42 2/3'], url).status, 'ok');
+});
+
+test('a product per colour: the address tells which', () => {
+  const page = [['Black', 90, 1], ['Blue', 80, 2]].map(([color, price, id]) => ({ '@type': 'Product', name: `Shoe ${color}`, url: `/x?c=${id}`, offers: offer(price) }));
+  const url = 'https://shop.be/x?c=1';
+  assert.equal(choose(jsonLdOffers([JSON.stringify(page)], url, 'Shoe'), [], url).price, 90);
+});
+
+test('colours and other differences in variant names', () => {
+  const page = (...rows) => [JSON.stringify({ '@type': 'ProductGroup', hasVariant: rows.map(([name, price], i) => ({ '@type': 'Product', name, offers: offer(price, { url: `/x?variant=${i + 1}` }) })) })];
+  const at = (query, sizes, ...rows) => choose(jsonLdOffers(page(...rows), `https://shop.be/x${query}`), sizes, `https://shop.be/x${query}`);
+  // The address is Black in another size: the price of Black counts.
+  assert.equal(at('?variant=1', ['42'], ['X - Black / 41', 110], ['X - Black / 42', 110], ['X - Blue / 42', 90]).price, 110);
+  // One colour at two prices is not a matter of colour.
+  assert.equal(at('', [], ['X - 42 / Black', 110], ['X - 47 / Black', 90]).status, 'ambiguous');
+  assert.equal(at('', ['42'], ['X - 42 / Black / Wide', 120], ['X - 42 / Black / Regular', 110]).status, 'ambiguous');
+  assert.equal(at('', ['42'], ['X - 42 / Black', 120], ['X - 42 / Blue', 110]).price, 110);
+});

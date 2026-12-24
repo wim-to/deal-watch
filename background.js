@@ -139,8 +139,8 @@ function run(byHand, first = false) {
         })));
         const failed = done.find((one) => one.status === 'rejected');
         if (failed) throw failed.reason;
-        // Several refused and nothing saved: then it isn't just a row.
-        if (refused.length > 1 && !checked) throw refused[0];
+        // Nothing saved, and several refused or nothing else to try: then it may not be just a row.
+        if (refused.length && !checked && (refused.length > 1 || due.length === 1)) throw refused[0];
         if (stopped) return { checked };
       }
       if (!(await signedIn(token))) return { checked };

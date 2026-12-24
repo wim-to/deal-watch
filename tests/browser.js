@@ -61,6 +61,11 @@ const SHOPS = {
   // Data made to be slow: every offer looks at every property.
   'heavy.test': () => ld({ '@type': 'Product', additionalProperty: Array(20000).fill({ name: 'size', value: 'x' }), offers: Array(20000).fill({ price: 1 }) }),
   'infinite.test': () => ld({ '@type': 'Product', offers: { price: '9'.repeat(400), priceCurrency: 'EUR' } }),
+  'pounds.test': () => '<div itemscope itemtype="https://schema.org/Product"><h1>X</h1><div itemprop="offers" itemscope itemtype="https://schema.org/AggregateOffer"><meta itemprop="priceCurrency" content="GBP"><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="85"></div></div></div>',
+  'human.test': () => ({ body: '<!DOCTYPE html><title>Robot or human?</title>' }),
+  'indent.test': () => `<div class="now">${`<i>\n${' '.repeat(80)}</i>`.repeat(20)}€ 89,95</div>`,
+  'oldnew.test': () => '<div class="now"><del>120</del><ins>95</ins></div>',
+  'emptygone.test': () => ({ code: 404, body: '' }),
   'robot.test': () => ({ body: '<!DOCTYPE html><title>Robotstofzuiger X1</title><div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount">€80,00</span></p></div>' }),
   'elsewhere.test': () => ({ code: 302, headers: { Location: 'https://www.simple.test/p/1' }, body: '' }),
   // A download is anonymous.
@@ -93,7 +98,7 @@ const shop = (host, price) => ({ id: host, properties: { Domein: { title: text(h
 const tables = {
   offers: ['Aanbiedingen', offers],
   products: ['Producten', [product('shoe', '42, 42 2/3'), product('bag', '')]],
-  shops: ['Shops', [shop('selector.test', '.now'), shop('slow.test', '.now'), shop('cents.test', '.now'), shop('script.test', '.now')]],
+  shops: ['Shops', [shop('selector.test', '.now'), shop('slow.test', '.now'), shop('indent.test', '.now'), shop('oldnew.test', '.now'), shop('cents.test', '.now'), shop('script.test', '.now')]],
 };
 const saved = {};
 const retried = new Set();
@@ -245,6 +250,11 @@ try {
     'nodes.test': ['OK', 75],
     'heavy.test': ['Selector nodig', null],
     'infinite.test': ['Selector nodig', null],
+    'pounds.test': ['Te controleren', null],
+    'human.test': ['Geblokkeerd', null],
+    'indent.test': ['OK', 89.95],
+    'oldnew.test': ['Selector nodig', null],
+    'emptygone.test': ['Pagina weg', null],
     'robot.test': ['OK', 80],
     'elsewhere.test': ['Te controleren', null],
     'cookie.test': ['OK', 60],

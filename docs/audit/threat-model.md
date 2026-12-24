@@ -4,13 +4,13 @@
 
 | Attacker | Boundary | Outcome of the audit |
 |---|---|---|
-| Malicious or careless shop page | page to `extract.js` | Text only, no scripts in a download, isolated world in a tab. Amount of text, size and time are bounded (S5, S6) |
-| | redirect | Another site is reported, not read (S3) |
-| | price and colour to Notion | Number checked against the known price; colour reduced to 30 plain characters (S7) |
-| | page text to the agent | Boundaries in the skill (S2) |
-| Malicious Notion row | link | Public https only; downloads without cookies (S1, S4) |
-| | selector | Reaches only `querySelectorAll` and `getAttribute`; only a price or a status comes back |
-| | link in the popup | https only (S9) |
+| Malicious or careless shop page | page to `extract.js` | Text only, no scripts in a download, isolated world in a tab. Size, text and time are bounded |
+| | redirect | Another site is reported, not read |
+| | price and colour to Notion | Number checked against the known price; colour reduced to 30 plain characters |
+| | page text to the agent | Boundaries in the skill |
+| Malicious Notion row | link | Public https only; downloads without cookies |
+| | selector | Reaches only `querySelectorAll` and `getAttribute`; only a price or a status comes back. A slow one can freeze the popup, see the report |
+| | link in the popup | https only |
 | Other website or extension | messages | Refused: sender id and page are checked |
 | Compromised dependency | | None: no dependencies |
 

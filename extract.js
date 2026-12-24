@@ -80,10 +80,17 @@
     const walk = (node) => {
       if (left-- < 0 || text.length > MAX_TEXT) return;
       if (node.nodeType === 3) {
+        const data = node.data.replace(/\s+/g, ' ');
         const end = text.slice(-20);
-        if (/\d\s*$/.test(end) && !/[.,]\d*\s*$/.test(end) && /^\s*\d{2}(?!\d)/.test(node.data)) text += ' ';
-        text += node.data;
-      } else for (const child of node.childNodes) walk(child);
+        if (/\d ?$/.test(end) && !/[.,]\d* ?$/.test(end) && /^ ?\d{2}(?!\d)/.test(data)) text += ' ';
+        text += end.endsWith(' ') ? data.trimStart() : data;
+        return;
+      }
+      // An old and a new price side by side are two prices, not euros and cents.
+      const old = /^(del|s|strike)$/i.test(node.nodeName);
+      if ((old || /^ins$/i.test(node.nodeName)) && /\d ?$/.test(text.slice(-20))) text += ' | ';
+      for (const child of node.childNodes) walk(child);
+      if (old && /\d ?$/.test(text.slice(-20))) text += ' | ';
     };
     walk(el);
     // Half a text could show one price where there are two.
@@ -95,6 +102,8 @@
   /** "EU 42⅔", "42.7" and "42 2/3" all become "42 2/3"; null when it isn't an EU shoe size. */
   function normalizeSize(value) {
     let s = String(value ?? '').slice(0, 100).toLowerCase().replace(/\s*⅔/g, ' 2/3').replace(/\s*⅓/g, ' 1/3').replace(/\s*½/g, '.5');
+    // A range such as "42-43" is not one size.
+    if (/\d\s?[-–]\s?\d{2}/.test(s)) return null;
     const eu = s.match(/\beur?\b[\s:.]*(\d{2}(?:\s\d\/\d|[.,]\d+)?)/) ?? s.match(/(?<![\d.,/])(\d{2}(?:\s\d\/\d|[.,]\d+)?)\s*eur?\b/);
     if (eu) s = eu[1];
     else if (/\b(uk|us|cm)\b/.test(s)) return null;
@@ -116,7 +125,9 @@
     const m = String(name ?? '').slice(-300).match(/^(.*) [-–] ([^–]+? \/ [^–]+)$/);
     const parts = m ? m[2].split(' / ') : [];
     const sizes = distinct(parts.map(normalizeSize).filter(Boolean));
-    return sizes.length === 1 ? { name: m[1], size: sizes[0], color: parts.filter((part) => !normalizeSize(part)).join(' / ') } : null;
+    const rest = parts.filter((part) => !normalizeSize(part));
+    // "42 / Black / Wide": which of the two is the colour can't be told.
+    return sizes.length === 1 ? { name: m[1], size: sizes[0], color: rest.length === 1 ? rest[0] : null } : null;
   }
 
   /** A size at the end of a variant's name: "X Ultra 360 - 42 2/3" or "…, EU 42". */
@@ -124,7 +135,7 @@
     const variant = variantName(name);
     if (variant) return variant.size;
     // "32 / 34" is a waist and a length, "42-44" a range: neither is one size.
-    if (/(?<!\d)\d{2}\s*[-–/]\s*\d{2}\s*$/.test(String(name ?? '').slice(-100))) return null;
+    if (/(?<!\d)\d{2}[-–]\d{2}\s*$|[-–]\s*\d{2}\s*\/\s*\d{2}\s*$/.test(String(name ?? '').slice(-100))) return null;
     const m = String(name ?? '').slice(-100).match(/(?:[-/,|]|\b(?:eu|eur|maat|size|taille|gr\.?|größe|taglia|talla))\s*(\d{2}(?:\s\d\/\d|\s?[⅓⅔½]|[.,]\d{1,2})?)\s*$/i);
     return m ? normalizeSize(m[1]) : null;
   }
@@ -195,6 +206,7 @@
     const variants = list(product.hasVariant).map((variant) => offersOf(variant, product.url ?? inheritedUrl));
     // Only a full list of sizes tells that a size is missing; some shops name one variant and link to the rest.
     const listed = variants.every((offers) => offers.length && offers.every((offer) => offer.sizes.length));
+    inTime();
     found.push(...variants.flat().map((offer) => ({ ...offer, listed })));
     return found;
   }
@@ -237,8 +249,10 @@
     const isTitled = (product) => familyName(product) && (plainName(product.name) === plainName(heading) || familyName(product) === plainName(heading) || named.includes(familyName(product)));
     const titled = sold.filter(isTitled);
     if (distinct(sold.map(familyName)).length > 1 || (!titled.length && sold.length && chosen.some(isTitled))) {
-      if (!titled.length) return sold.flatMap((product) => offersOf(product)).map((offer) => ({ ...offer, foreign: true }));
-      chosen = titled;
+      // A shop can list each colour as a product, and the address tells which one this is.
+      const exact = titled.length ? titled : sold.filter((product) => samePage(product.url ?? list(product.offers)[0]?.url, pageUrl, true));
+      if (!exact.length || distinct(exact.map(familyName)).length > 1) return sold.flatMap((product) => offersOf(product)).map((offer) => ({ ...offer, foreign: true }));
+      chosen = exact;
     }
     return chosen.flatMap((product) => offersOf(product));
   }
@@ -286,7 +300,13 @@
     // The address is of a wanted size that is sold out; another wanted size in that colour counts too.
     else if (exact.length) {
       const colors = new Set(exact.map(({ color }) => color));
-      pool = pool.filter((offer) => colors.has(offer.color));
+      const sizes = new Set(exact.flatMap(sizesOfOffer));
+      // Without a colour, another offer of the same size is another product.
+      pool = pool.filter((offer) => colors.has(offer.color) && (offer.color || exact.includes(offer) || !sizesOfOffer(offer).some((size) => sizes.has(size))));
+    } else {
+      // The address is of another size: its colour still counts.
+      const color = offers.find((offer) => samePage(offer.url, pageUrl, true))?.color;
+      if (color && pool.every((offer) => offer.color)) pool = pool.filter((offer) => offer.color === color);
     }
     const buyable = pool.filter((offer) => offer.available !== false);
     if (!buyable.length) return { status: 'soldout', sizeSeen };
@@ -304,7 +324,8 @@
     }
     const mixed = [...bySize.values()].some((prices) => prices.size > 1);
     const several = mixed || (!sizeSeen && distinct(priced.map((offer) => offer.price)).length > 1);
-    const byColor = priced.every((offer) => offer.color) && (sizeSeen || !wanted.length);
+    const perColor = new Map(priced.map((offer) => [`${offer.color} ${sizeSeen ? sizesOfOffer(offer) : ''}`, offer.price]));
+    const byColor = (sizeSeen || !wanted.length) && priced.every((offer) => offer.color && perColor.get(`${offer.color} ${sizeSeen ? sizesOfOffer(offer) : ''}`) === offer.price);
     if (several && !byColor) {
       return { status: 'ambiguous', reason: 'several' };
     }
@@ -393,8 +414,12 @@
     const read = (el) => el && (el.getAttribute('content') ?? el.getAttribute('href') ?? textOf(el));
     const first = (el, name) => {
       inTime();
-      const offer = el.closest('[itemtype*="Offer"]');
-      return offer?.querySelector(`[itemprop="${name}"]`) ?? [...product.querySelectorAll(`[itemprop="${name}"]`)].find((other) => own(other) && !other.closest('[itemtype*="Offer"]'));
+      // Its own offer first, then the one around it.
+      for (let offer = el.closest('[itemtype*="Offer"]'); offer && product.contains(offer); offer = offer.parentElement?.closest('[itemtype*="Offer"]')) {
+        const named = offer.querySelector(`[itemprop="${name}"]`);
+        if (named) return named;
+      }
+      return [...product.querySelectorAll(`[itemprop="${name}"]`)].find((other) => own(other) && !other.closest('[itemtype*="Offer"]'));
     };
     return [...product.querySelectorAll('[itemprop="price"]')].filter(own).map((el) => ({
       price: structuredPrice(read(el)),
@@ -420,7 +445,7 @@
   }
 
   const looksBlocked = (doc) =>
-    /just a moment|access denied|attention required|captcha|robot check|not a robot|are you (a )?(human|robot)|pardon our interruption|security check/i.test(doc.title || '') ||
+    /just a moment|access denied|attention required|captcha|robot (check|challenge|verification|or human)|human or robot|not a robot|are you (a )?(human|robot)|pardon our interruption|security check/i.test(doc.title || '') ||
     Boolean(doc.querySelector('form[action*="validateCaptcha"], #challenge-form, #challenge-running, iframe[src*="captcha-delivery"]'));
 
   /**
