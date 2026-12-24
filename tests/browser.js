@@ -16,11 +16,25 @@ const shots = process.argv[2];
 // --- Shops ---
 const ld = (data) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 const simple = (price, stock = 'InStock') => ld({ '@type': 'Product', offers: { price, priceCurrency: 'EUR', availability: stock } });
+const buttons = (sizes) => `<h1>X Ultra</h1><div>${sizes.map(([size, name = '']) => `<button><span class="${name}">${size}</span></button>`).join('')}</div>`;
 const shoe = (sizes) => ld({ '@type': 'ProductGroup', hasVariant: sizes.map(([size, price, stock]) => ({ '@type': 'Product', size, offers: { price, priceCurrency: 'EUR', availability: stock } })) });
 const SHOPS = {
   'simple.test': () => simple('59.95'),
   'drop.test': () => simple(80),
   'size.test': () => shoe([['41', 90, 'InStock'], ['42', 110, 'OutOfStock'], ['42 2/3', 105, 'InStock']]),
+  // Sizes as shops show them, next to a price for the whole shoe.
+  'size-struck.test': () => simple(70) + buttons([['EU 41'], ['EU 42', 'a:line-through'], ['EU 42.5', 'a:line-through'], ['EU 47']]),
+  'size-free.test': () => simple(70) + buttons([['41', 'is-disabled'], ['42 2/3', 'disabled:opacity-50'], ['43 1/3']]),
+  'size-listed.test': () => simple(70) + buttons([['41 1/3'], ['42'], ['43 1/3']]),
+  'size-absent.test': () => simple(70) + '<select name="size"><option>Kies</option><option>UK 9 - EU 43 1/3</option><option>UK 10 - EU 44 2/3</option></select>',
+  // The whole list waits for a colour; that says nothing about stock.
+  'size-waiting.test': () => simple(70) + '<select name="size"><option disabled>41</option><option disabled>42</option><option disabled>43</option></select>',
+  'size-uk.test': () => shoe([['UK 8', 90, 'OutOfStock'], ['UK 8,5', 95, 'InStock'], ['UK 9', 80, 'InStock']]) + '<table><tr><th>US</th><td>8,5</td><td>9</td></tr><tr><th>UK</th><td>8</td><td>8,5</td></tr><tr><th>EU</th><td>42</td><td>42 2/3</td></tr></table>',
+  'size-magento.test': () => simple(70) + `<script type="text/x-magento-init">${JSON.stringify({ '[data-role=swatch-options]': { 'Magento_Swatches/js/swatch-renderer': { jsonConfig: { attributes: { 200: { id: '200', code: 'maat', options: [{ id: '1', label: 'UK 8 - EU 42', products: [] }, { id: '2', label: 'UK 9 - EU 43 1/3', products: ['5'] }] } } } } } })}</script>`,
+  'size-woo.test': () => simple(70) + `<form class="variations_form" data-product_variations='${JSON.stringify([['42-2-3', true], ['43', false]].map(([size, stock]) => ({ attributes: { attribute_pa_size: size }, is_in_stock: stock })))}'></form>`,
+  // Only there once the shop's script has run, and other products first.
+  'size-script.test': () => simple(70) + `<div id="p"></div><script>setTimeout(() => { p.innerHTML = '<ul class="maten"><li><button>41</button></li><li><button>42</button></li><li><button disabled>43</button></li></ul>' }, 800)</script>`,
+  'size-none.test': () => simple(70) + '<table><tr><td>41</td></tr><tr><td>42</td></tr><tr><td>43</td></tr></table>',
   'soldout.test': () => simple(80, 'OutOfStock'),
   'selector.test': () => '<s class="old">€ 120,00</s> <b class="now">€ 99,95</b>',
   'unknown.test': () => '<s>€ 120,00</s> <b>€ 99,95</b>',
@@ -79,13 +93,21 @@ const SHOPS = {
   'shopware.test': () => '<div class="product-detail-buy"><p class="product-detail-price with-list-price">92,50 €*</p><span class="product-detail-list-price-wrapper"><span class="list-price-price">130,00 €</span></span></div>',
 };
 
+// PART=1/2 and PART=2/2 each take half of the shops, to run side by side. The checks below need these in both.
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const always = ['simple.test', 'drop.test', 'wall.test', 'script.test', 'unknown.test', 'size-none.test'];
+Object.keys(SHOPS).filter((host) => !always.includes(host)).forEach((host, i) => {
+  if (i % parts !== part - 1) delete SHOPS[host];
+});
+const mine = (expected) => Object.fromEntries(Object.entries(expected).filter(([host]) => SHOPS[host]));
+
 // --- Notion ---
 const text = (s) => [{ plain_text: s }];
 const offers = Object.keys(SHOPS).map((host) => ({
   id: host,
   properties: {
     Aanbieding: { title: text(`Salomon X Ultra 360 GTX, ${host}`) },
-    Product: { relation: [{ id: host === 'size.test' ? 'shoe' : 'bag' }] },
+    Product: { relation: [{ id: /^size/.test(host) ? 'shoe' : 'bag' }] },
     Link: { url: `https://www.${host}/p/1` },
     Prijs: { number: 100 },
     Artikelprijs: { number: host === 'drop.test' ? 100 : null },
@@ -102,6 +124,8 @@ const tables = {
 };
 const saved = {};
 const retried = new Set();
+const detail = (id) => saved[id]?.Controledetail.rich_text[0]?.text.content ?? '';
+const readAgain = (id) => saved[id]?.Controle.select.name === 'Selector nodig' || detail(id).includes('Maat niet gecontroleerd');
 let busy = 1; // Notion is busy once, at the first save.
 let refuse = null;
 
@@ -116,9 +140,9 @@ function notion(req, body) {
     const due = JSON.stringify(body.filter ?? '').includes('is_empty":true');
     const retry = JSON.stringify(body.filter ?? '').includes('"equals":"Selector nodig"');
     const updated = body.filter?.and?.at(-1).date?.before;
-    const stuck = () => current.filter(({ id }) => saved[id]?.Controle.select.name === 'Selector nodig' && saved[id]['Laatst gecontroleerd'].date.start < updated);
+    const stuck = () => current.filter(({ id }) => readAgain(id) && saved[id]['Laatst gecontroleerd'].date.start < updated);
     const recent = JSON.stringify(body.filter ?? '').includes('"before"');
-    const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id] } }));
+    const current = offers.map((offer) => ({ ...offer, properties: { ...offer.properties, ...saved[offer.id], Controledetail: { rich_text: text(detail(offer.id)) } } }));
     const rows = table !== 'offers' ? tables[table][1] : due ? offers.filter((offer) => !saved[offer.id]) : retry ? stuck() : recent ? [] : current;
     return json({ results: rows, has_more: false });
   }
@@ -127,7 +151,7 @@ function notion(req, body) {
   if (refuse === id) return { code: 400, body: JSON.stringify({ message: 'Nee.' }) };
   if (busy > 0 && busy--) return { code: 429, body: '{}' };
   if (saved[id]) {
-    assert.equal(saved[id].Controle.select.name, 'Selector nodig', `${id} written twice`);
+    assert.ok(readAgain(id), `${id} written twice`);
     retried.add(id);
   }
   saved[id] = body.properties;
@@ -211,10 +235,20 @@ try {
   assert.match(await page.textContent('#last'), /^Everything is up to date · /);
 
   const found = Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, [p.Controle.select.name, p.Artikelprijs?.number ?? null]]));
-  assert.deepEqual(found, {
+  assert.deepEqual(found, mine({
     'simple.test': ['OK', 59.95],
     'drop.test': ['OK', 80],
     'size.test': ['OK', 105],
+    'size-struck.test': ['Uitverkocht', null],
+    'size-free.test': ['OK', 70],
+    'size-listed.test': ['OK', 70],
+    'size-absent.test': ['Uitverkocht', null],
+    'size-waiting.test': ['OK', 70],
+    'size-uk.test': ['OK', 95],
+    'size-magento.test': ['Uitverkocht', null],
+    'size-woo.test': ['OK', 70],
+    'size-script.test': ['OK', 70],
+    'size-none.test': ['OK', 70],
     'soldout.test': ['Uitverkocht', null],
     'selector.test': ['OK', 99.95],
     'unknown.test': ['Selector nodig', null],
@@ -262,7 +296,7 @@ try {
     'slow.test': ['OK', 88],
     'stuck.test': ['Te controleren', null],
     'shopware.test': ['OK', 92.5],
-  });
+  }), JSON.stringify(Object.keys(found).map((id) => [id, detail(id)])));
   const { history } = await worker.evaluate(() => chrome.storage.local.get('history'));
   assert.equal(new Set(history.map((entry) => entry.url)).size, Math.min(offers.length, 30), 'checks lost from the history');
   assert.equal(saved['drop.test']['Vorige artikelprijs'].number, 100);
@@ -272,10 +306,10 @@ try {
   await worker.evaluate(() => chrome.storage.session.remove('visits'));
   await page.click('#check');
   // The offers that are read again are counted too.
-  const again = Object.values(found).filter(([status]) => status === 'Selector nodig').length;
+  const again = Object.keys(found).filter(readAgain).length;
   await page.waitForFunction((n) => document.getElementById('last').textContent.startsWith(`${n} left`), again);
   await page.waitForSelector('#check:not([disabled])', { timeout: 60000 });
-  assert.deepEqual([...retried].sort(), Object.keys(found).filter((id) => found[id][0] === 'Selector nodig').sort());
+  assert.deepEqual([...retried].sort(), Object.keys(found).filter(readAgain).sort());
   assert.match(await page.textContent('#last'), /^Everything is up to date · /);
 
   const { seen, groups } = await worker.evaluate(() => ({ seen: globalThis.seen, groups: globalThis.groups }));
@@ -295,6 +329,17 @@ try {
   assert.equal(saved['drop.test'].Controle.select.name, 'OK');
   assert.ok(!saved['simple.test'] && !saved['wall.test']);
   assert.match(await page.textContent('#last'), /^2 left/);
+
+  const sized = Object.fromEntries(Object.keys(saved).filter((id) => /^size-/.test(id) && saved[id].Controle.select.name === 'OK').map((id) => [id, detail(id)]));
+  assert.deepEqual(sized, mine({
+    'size-free.test': '',
+    'size-listed.test': 'Maat staat in de lijst, voorraad per maat niet vermeld.',
+    'size-waiting.test': 'Maat staat in de lijst, voorraad per maat niet vermeld.',
+    'size-uk.test': '',
+    'size-woo.test': '',
+    'size-script.test': '',
+    'size-none.test': 'Maat niet gecontroleerd.',
+  }));
 
   // Checked just now, so due again only once the interval is over.
   await page.selectOption('#every', '6');

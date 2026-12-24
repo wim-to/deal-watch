@@ -32,6 +32,10 @@ A page that names its colours counts with the cheapest colour in stock, and says
 
 A download is light and invisible. A tab runs the shop's scripts and passes as the normal visit it is, but shows for a few seconds. Chrome has no invisible tabs for extensions, so they go in a collapsed tab group. Rejected: a minimized window. Robot checks are reported, not solved.
 
+## Sizes: say what was seen
+
+A shop that keeps showing a price while your size is gone looks like a deal and isn't one. So a size counts as available only when the page marks others as sold out, or gives stock per size. A list without any marks is noted as such, and a list that is disabled as a whole can be waiting for a colour. There is no built-in table from UK to EU, as UK 8 is 42 at one brand and 42 2/3 at another.
+
 ## Access to all https sites
 
 New shops arrive every day, and asking for permission per shop would stop the round each time. Links are limited to public https addresses, and a page that leads to another site is reported instead of read. This is a barrier, not a wall: a public name can still lead to a private address, and a redirect is only seen once it has been followed.

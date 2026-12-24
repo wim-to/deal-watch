@@ -116,6 +116,55 @@
     return `${m[1]} 2/3`;
   }
 
+  /** The shop's own UK to EU sizes, from the page being read. Brands differ, so there is no built-in list. */
+  let ukSizes = new Map();
+  /** The page says that its sizes without a name, such as "8,5", are UK sizes. */
+  let bareUk = false;
+
+  /** A size as shops write it, in EU sizes: "Schoenmaat 42", "UK 8 - EU 42", or "UK 8" with the shop's own table. */
+  function euSizes(value) {
+    const s = String(value ?? '').slice(0, 100).trim();
+    const size = normalizeSize(s) ?? normalizeSize(s.replace(/^\p{L}*(?:maat|maten|size|taille|pointure|gr(?:ö|oe)(?:ß|ss)e|talla|taglia)\s*:?\s*/iu, ''));
+    if (size) return [size];
+    const uk = s.match(/\buk\s*(\d{1,2}(?:[.,]5|\s?½)?)(?![\d.,])/i) ?? s.match(/(?<![\d.,])(\d{1,2}(?:[.,]5|\s?½)?)\s*uk\b/i);
+    const bare = bareUk && s.match(/^(\d{1,2}(?:[.,]5|\s?½)?)$/);
+    return (uk || bare) ? ukSizes.get(ukKey((uk || bare)[1])) ?? [] : [];
+  }
+
+  const ukKey = (text) => String(Number(String(text).replace(/\s?½/, '.5').replace(',', '.')));
+
+  /** Reads the shop's size tables, in rows or in columns, and pairs such as "42.5|43 (UK 8.5)". */
+  function readUkSizes(doc) {
+    const found = new Map();
+    const add = (uk, eu) => {
+      const m = String(uk).match(/^\s*(?:uk)?\s*(\d{1,2}(?:[.,]5|\s?½)?)\s*$/i);
+      const sizes = String(eu).split('|').map(normalizeSize).filter(Boolean);
+      if (!m || !sizes.length) return;
+      const key = ukKey(m[1]);
+      // Two tables that disagree are for other brands, or for women.
+      if (found.has(key) && found.get(key).join() !== sizes.join()) found.set(key, []);
+      else found.set(key, sizes);
+    };
+    const isEu = (text) => /^(eu|eur)\b/i.test(text);
+    const isUk = (text) => /^uk\b(?!\s*\d)/i.test(text);
+    for (const table of [...doc.querySelectorAll('table')].slice(0, 20)) {
+      inTime();
+      const rows = [...table.querySelectorAll('tr')].slice(0, 60).map((row) => [...row.children].slice(0, 60).map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()));
+      if (rows.length < 2) continue;
+      const [euRow, ukRow] = [isEu, isUk].map((is) => rows.find((row) => is(row[0] ?? '')));
+      if (euRow && ukRow) ukRow.slice(1).forEach((uk, i) => add(uk, euRow[i + 1]));
+      const [eu, uk] = [isEu, isUk].map((is) => rows[0].findIndex(is));
+      if (eu >= 0) for (const row of rows.slice(1)) add(uk >= 0 ? row[uk] : /^uk/i.test(row[0] ?? '') ? row[0] : '', row[eu]);
+    }
+    if (!found.size) {
+      for (const script of doc.querySelectorAll('script:not([src])')) {
+        inTime();
+        for (const [, eu, uk] of script.textContent.matchAll(/"(\d{2}(?:[.,]\d)?(?:\|\d{2}(?:[.,]\d)?)?) \(UK (\d{1,2}(?:[.,]5)?)\)"/g)) add(uk, eu);
+      }
+    }
+    return found;
+  }
+
   /** Wanted sizes, as someone types them: "42, 42 2/3", "Maat 42 en 43". */
   const parseSizes = (text) =>
     distinct(String(text ?? '').slice(0, 500).split(/[,;]\s*(?=\D*\d{2})|\s\/\s|\s(?:en|of|and|or|et|ou|und|oder)\s|\n/i).map((part) => normalizeSize(part.replace(/^\s*(?:maat|size|taille|größe|talla|taglia)\s*:?/i, ''))).filter(Boolean));
@@ -158,10 +207,10 @@
     inTime();
     const named = list(node?.additionalProperty).filter((property) => /size|maat|taille|größe|groesse|talla|taglia/i.test(String(property?.name ?? '')));
     const values = [...list(node?.size), ...named.flatMap((property) => list(property.value))];
-    const found = distinct(values.map((value) => normalizeSize(text(value))).filter(Boolean));
+    const found = distinct(values.flatMap((value) => euSizes(text(value))));
     if (found.length) return found;
     const own = sizeFromName(node?.name);
-    return own ? [own] : [];
+    return own ? [own] : euSizes(String(text(node?.name) ?? '').match(/\buk\s*\d{1,2}(?:[.,]5)?\s*$/i)?.[0]);
   }
 
   function offerPrice(offer) {
@@ -272,6 +321,13 @@
     }
   }
 
+  /** Some shops round 42 2/3 to 42.5, and 43 1/3 to 43.5. */
+  const accepted = (wanted, sizes) =>
+    sizes.some((size) => size.includes('/')) ? wanted : distinct(wanted.flatMap((size) => (/ [12]\/3$/.test(size) ? [size, size.replace(/ [12]\/3$/, '.5')] : [size])));
+
+  /** One UK size can stand for two EU sizes; that is still one size. */
+  const ukPair = (offer) => [...ukSizes.values()].map((sizes) => sizes.join()).find((pair) => pair.includes(',') && pair === offer.sizes?.join());
+
   /** The offer to follow: the wanted size, in stock, at one price. */
   function choose(offers, wanted, pageUrl) {
     if (!offers.length) return { status: 'none' };
@@ -279,15 +335,14 @@
     let pool = offers;
     let sizeSeen = false;
     const sizesOfOffer = (offer) => offer.sizes ?? [];
-    // Some shops round 42 2/3 to 42.5, and 43 1/3 to 43.5.
-    if (!offers.some((offer) => sizesOfOffer(offer).some((size) => size.includes('/')))) wanted = distinct(wanted.flatMap((size) => (/ [12]\/3$/.test(size) ? [size, size.replace(/ [12]\/3$/, '.5')] : [size])));
+    wanted = accepted(wanted, offers.flatMap(sizesOfOffer));
     if (wanted.length && offers.some((offer) => sizesOfOffer(offer).length)) {
       const matching = offers.filter((offer) => sizesOfOffer(offer).some((size) => wanted.includes(size)));
       const unknown = offers.filter((offer) => !sizesOfOffer(offer).length);
       if (matching.length) {
         pool = matching;
         // One offer for a list of sizes doesn't say whether this size is in stock.
-        sizeSeen = matching.every((offer) => sizesOfOffer(offer).length === 1);
+        sizeSeen = matching.every((offer) => sizesOfOffer(offer).length === 1 || sizesOfOffer(offer).join() === ukPair(offer));
       } else if (unknown.length) {
         pool = unknown;
       } else if (offers.some((offer) => offer.listed) || distinct(offers.flatMap(sizesOfOffer)).length > 1) {
@@ -385,6 +440,165 @@
     return null;
   }
 
+  // --- Sizes on the page ----------------------------------------------------
+
+  const SIZE_WORD = /size|maat|maten|taille|pointure|gr(?:ö|oe)(?:ß|ss)e|talla|taglia|velikost|velkost/i;
+  const NO_STOCK = /sold ?out|out of stock|unavailable|not available|uitverkocht|niet (?:op voorraad|leverbaar|beschikbaar)|épuisé|indisponible|rupture|ausverkauft|nicht (?:verfügbar|lieferbar|auf lager)|agotado|esaurito|non disponibile/i;
+  const NO_STOCK_NAME = /(?:^|[-_])(?:disabled|unavailable|sold-?out|out-?of-?stock|no-?stock|oos|not-available|uitverkocht)(?:$|[-_])/i;
+
+  /** Sizes with whether they can be bought: true, false, or null when the page doesn't say. */
+  function mergeSize(sizes, size, available) {
+    const known = sizes.get(size);
+    if (known !== true) sizes.set(size, available ?? known ?? null);
+  }
+
+  /** Magento keeps every option with the products that can still be bought. */
+  function magentoSizes(doc) {
+    const sizes = new Map();
+    const visit = (node, depth) => {
+      if (!node || typeof node !== 'object' || depth > 6) return;
+      const attributes = node.jsonConfig?.attributes ?? node.spConfig?.attributes;
+      if (!attributes) return Object.values(node).forEach((child) => visit(child, depth + 1));
+      const salable = (node.jsonConfig ?? node.spConfig).salable;
+      for (const attribute of Object.values(attributes)) {
+        inTime();
+        for (const option of list(attribute?.options)) {
+          const products = salable?.[attribute.id] ? salable[attribute.id][option?.id] : option?.products;
+          for (const size of euSizes(option?.label)) mergeSize(sizes, size, list(products).length > 0);
+        }
+      }
+    };
+    for (const script of doc.querySelectorAll('script[type="text/x-magento-init"]')) {
+      if (!/"(jsonConfig|spConfig)"/.test(script.textContent)) continue;
+      try {
+        visit(JSON.parse(script.textContent), 0);
+      } catch (error) {
+        if (error instanceof SyntaxError) continue;
+        throw error;
+      }
+    }
+    return sizes;
+  }
+
+  /** WooCommerce puts its variations in the form, unless there are very many. */
+  function wooSizes(doc) {
+    const sizes = new Map();
+    let variations = [];
+    try {
+      variations = JSON.parse(doc.querySelector('form.variations_form[data-product_variations]')?.dataset.product_variations ?? '[]');
+    } catch {
+      // Broken data is the same as none.
+    }
+    for (const variation of list(variations || [])) {
+      inTime();
+      for (const value of Object.values(variation?.attributes ?? {})) {
+        // "42-2-3" and "42-5" are how WordPress writes 42 2/3 and 42.5 in an address.
+        const label = String(value).replace(/^(\D*\d{2})-(\d)-(\d)$/, '$1 $2/$3').replace(/^(\D*\d{2})-(\d)$/, '$1.$2').replace(/^(eu|uk|maat|size)-/i, '$1 ');
+        for (const size of euSizes(label)) mergeSize(sizes, size, Boolean(variation.is_in_stock && variation.is_purchasable !== false));
+      }
+    }
+    return sizes;
+  }
+
+  /** Whether an element, or something between it and the list it is in, is shown as sold out. */
+  function shownSoldOut(el, top, orDisabled = true) {
+    const input = el.localName === 'label' ? el.control ?? null : null;
+    const nodes = input ? [input] : [];
+    for (let node = el; node && node !== top; node = node.parentElement) nodes.push(node);
+    return nodes.some((node) => {
+      if (orDisabled && (node.disabled || node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true')) return true;
+      const names = [...node.classList, node.dataset?.testid ?? ''];
+      // "disabled:opacity-50" only says how it would look.
+      if (names.some((name) => (!name.includes(':') && NO_STOCK_NAME.test(name) && (orDisabled || !/disabled/i.test(name))) || /^(?:[a-z]{1,3}:)?line-through$/.test(name))) return true;
+      if (/line-through/.test(node.getAttribute('style') ?? '') || /^(del|s|strike)$/.test(node.localName)) return true;
+      if (NO_STOCK.test(`${node.getAttribute('title') ?? ''} ${node.getAttribute('aria-label') ?? ''}`)) return true;
+      const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+      return Boolean(style && (/line-through/.test(style.textDecorationLine) || (orDisabled && style.cursor === 'not-allowed')));
+    });
+  }
+
+  /** The sizes to choose from, as buttons, options or links, however the shop builds them. */
+  function pickerSizes(doc) {
+    const ELSEWHERE = 'table, dl, header, footer, nav, aside, script, style, [class*="filter"], [class*="review"], [class*="rating"], [class*="related"], [class*="recommend"], [class*="upsell"], [class*="cross-sell"]';
+    const entries = [];
+    for (const el of doc.body?.querySelectorAll('*') ?? []) {
+      let own = '';
+      for (const child of el.childNodes) if (child.nodeType === 3) own += child.data;
+      own = own.replace(/\s+/g, ' ').trim();
+      if (!own && el.matches('button, a, [role="radio"], [role="option"]')) own = (el.getAttribute('aria-label') ?? el.getAttribute('title') ?? '').trim();
+      // Some buttons show "8" and say "UK 8" when pointed at.
+      const hint = /^\d{1,2}(?:[.,]5)?$/.test(own) && ['title', 'aria-label', 'data-original-title', 'data-bs-original-title'].map((name) => el.getAttribute(name)).find((given) => /^uk\s*\d/i.test(given ?? ''));
+      if (hint) own = hint;
+      if (!/\d/.test(own) || own.length > 60) continue;
+      inTime();
+      // Without the price and the stock some shops add: "42 - € 90 - uitverkocht".
+      const soldOut = NO_STOCK.test(own);
+      const label = own.replace(/\s*[-–|(:]*\s*(?:€|\$|£).*$/, '').replace(NO_STOCK, '').replace(/[\s\-–|(:]+[)\s]*$/, '');
+      const sizes = euSizes(label);
+      if (sizes.length && !el.closest(ELSEWHERE)) entries.push({ el, sizes, soldOut });
+    }
+    // The list around a size is the nearest element that holds another one too.
+    const inside = new Map();
+    for (const { el, sizes } of entries) {
+      for (let node = el.parentElement, i = 0; node && i < 8; node = node.parentElement, i++) {
+        if (!inside.has(node)) inside.set(node, new Set());
+        sizes.forEach((size) => inside.get(node).add(size));
+      }
+    }
+    const groups = new Map();
+    const sure = new Set();
+    for (const entry of entries) {
+      let top = entry.el.parentElement;
+      while (top && inside.has(top) && inside.get(top).size < 2) top = top.parentElement;
+      if (!top || !inside.has(top)) continue;
+      if (!groups.has(top)) groups.set(top, new Map());
+      const available = entry.soldOut || shownSoldOut(entry.el, top) ? false : null;
+      if (available === false && (entry.soldOut || shownSoldOut(entry.el, top, false))) sure.add(top);
+      entry.sizes.forEach((size) => mergeSize(groups.get(top), size, available));
+    }
+    const named = (el) => {
+      for (let node = el, i = 0; node && i < 4; node = node.parentElement, i++) {
+        if (SIZE_WORD.test([node.id, node.getAttribute('class'), node.getAttribute('name'), node.getAttribute('aria-label'), node.dataset?.testid, node.dataset?.label].join(' '))) return true;
+      }
+      return false;
+    };
+    // Loose numbers only count as sizes when there are several, or when the page calls them sizes.
+    // A list that is disabled as a whole can be waiting for a colour to be chosen.
+    for (const [top, sizes] of groups) if (!sure.has(top) && ![...sizes.values()].includes(null)) for (const size of sizes.keys()) sizes.set(size, null);
+    const lists = [...groups].filter(([top, sizes]) => sizes.size >= 3 || (sizes.size === 2 && named(top)));
+    const heading = doc.querySelector('h1');
+    const [, first] = lists.find(([top]) => !heading || heading.compareDocumentPosition(top) & 4) ?? lists[0] ?? [];
+    if (!first) return new Map();
+    // The same list can be there twice, for a phone and for a large screen.
+    const key = (sizes) => [...sizes.keys()].sort().join();
+    const sizes = new Map(first);
+    for (const [, other] of lists) if (other !== first && key(other) === key(first)) for (const [size, available] of other) if (available === false && sizes.get(size) == null) sizes.set(size, false);
+    // Marks on some sizes tell that the others can be bought.
+    if ([...sizes.values()].includes(false)) for (const [size, available] of sizes) if (available === null) sizes.set(size, true);
+    return sizes;
+  }
+
+  /** Adds what the page itself tells about the wanted size, when the shop's data doesn't. */
+  function checkSize(doc, url, result, wanted) {
+    if (result.status !== 'ok' || result.sizeSeen || !wanted.length) return result;
+    if (/(^|\.)amazon\./.test(new URL(url).hostname)) {
+      // An address at Amazon is of one size.
+      const chosen = [...doc.querySelectorAll('#variation_size_name .selection, #native_dropdown_selected_size_name option:checked, #inline-twister-expanded-dimension-text-size_name, #productTitle')]
+        .flatMap((el) => euSizes(el.id === 'productTitle' ? textOf(el).match(/\b\d{2}(?:[.,]\d+|\s[12]\/3)?\s*eur?\b/i)?.[0] : textOf(el)));
+      return chosen.length && accepted(wanted, chosen).includes(chosen[0]) ? { ...result, sizeSeen: true } : result;
+    }
+    const sizes = [magentoSizes, wooSizes, pickerSizes].map((read) => read(doc)).find((found) => found.size);
+    if (!sizes) {
+      // A page for one size names it in the heading.
+      const single = textOf(doc.querySelector('h1') ?? doc.createElement('p')).match(/\beur?\s*\d{2}(?:[.,]\d+|\s[12]\/3)?|\b\d{2}(?:[.,]\d+|\s[12]\/3)?\s*eur?\b/i);
+      return single && wanted.includes(normalizeSize(single[0])) ? { ...result, sizeSeen: true } : result;
+    }
+    const stock = accepted(wanted, [...sizes.keys()]).filter((size) => sizes.has(size)).map((size) => sizes.get(size));
+    if (stock.includes(true)) return { ...result, sizeSeen: true };
+    if (stock.includes(null)) return { ...result, sizeListed: true };
+    return { status: 'soldout', reason: 'size', source: result.source };
+  }
+
   // --- The page -------------------------------------------------------------
 
   /** Reads "selector" or "selector@attribute". */
@@ -466,8 +680,16 @@
     }
   }
 
-  function read(doc, { url, sizes = '', rule = {} }) {
-    const wanted = parseSizes(sizes);
+  function read(doc, options) {
+    const wanted = parseSizes(options.sizes);
+    ukSizes = wanted.length ? readUkSizes(doc) : new Map();
+    bareUk = ukSizes.size > 0 && [...doc.querySelectorAll('tr')].slice(0, 300).some((row) => row.children.length === 2 && SIZE_WORD.test(row.children[0].textContent.slice(0, 200)) && row.children[1].textContent.trim() === 'UK');
+    const result = checkSize(doc, options.url, readPrice(doc, options, wanted), wanted);
+    // Another look in a tab may show the sizes.
+    return result.status === 'ok' && wanted.length && !result.sizeSeen && !result.sizeListed ? { ...result, sizeUnknown: true } : result;
+  }
+
+  function readPrice(doc, { url, rule = {} }, wanted) {
     const blocks = [...doc.querySelectorAll('script[type="application/ld+json" i]')].map((el) => el.textContent);
     const heading = textOf(doc.querySelector('h1') ?? doc.createElement('p'));
     const structured = { ...choose(jsonLdOffers(blocks, url, heading), wanted, url), source: 'json-ld' };

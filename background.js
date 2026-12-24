@@ -2,7 +2,7 @@
 // was found. Notion holds all the state, so a closed browser only means a pause.
 import { checkPage, closeLeftoverTabs } from './lib/check.js';
 import { countDue, dueOffers, findTables, hostKey, NotionError, readRules, saveOffer } from './lib/notion.js';
-import { decide, pickBatch, toProperties } from './lib/update.js';
+import { decide, isChoice, pickBatch, toProperties } from './lib/update.js';
 
 const ALARM = 'check';
 const EVERY_MINUTES = 1;
@@ -120,7 +120,7 @@ function run(byHand, first = false) {
             const current = await settings();
             if (current.token !== token || (byHand ? (await work()) !== 'busy' : !current.enabled)) stopped = true;
             if (stopped) return;
-            const decision = decide(offer, result, Boolean(sizes));
+            const decision = decide(offer, result, isChoice(sizes));
             try {
               await saveOffer(token, offer.id, toProperties(decision, new Date()));
             } catch (error) {
