@@ -390,7 +390,7 @@
 
   // --- Shop platforms -------------------------------------------------------
 
-  const AMAZON = ':is(#corePriceDisplay_desktop_feature_div, #corePrice_feature_div, #apex_offerDisplay_desktop, #apex_desktop_newAccordionRow)';
+  const AMAZON = ':is(#corePriceDisplay_desktop_feature_div, #corePrice_feature_div, #apex_offerDisplay_desktop, #apex_desktop_newAccordionRow, #corePriceDisplay_mobile_feature_div, #corePrice_mobile_feature_div, #apex_offerDisplay_mobile)';
 
   // Only "See all buying options", without a price of its own: nothing to buy at a known price.
   const AMAZON_NO_OFFER = `body:not(:has(${AMAZON} .a-price)) :is(#unqualifiedBuyBox, #buybox-see-all-buying-choices)`;

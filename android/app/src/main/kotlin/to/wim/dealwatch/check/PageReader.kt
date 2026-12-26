@@ -68,6 +68,17 @@ class PageReader(private val context: Context) {
               try { $extractor
                 page.found = DealWatchExtract.extract(document, { ...$options, url });
               } catch (error) { page.found = { status: 'none', reason: String(error) }; }
+              if (['none', 'selector', 'ambiguous'].includes(page.found.status)) {
+                // Says in the report where the page does show prices.
+                const places = new Set();
+                for (const el of document.querySelectorAll('span, div, p, strong, b')) {
+                  const text = el.textContent.trim();
+                  if (text.length > 20 || !/€|EUR/.test(text) || !/\d/.test(text)) continue;
+                  places.add('#' + (el.closest('[id]')?.id ?? '') + ' .' + (el.closest('[class]')?.classList[0] ?? '') + ' ' + text);
+                  if (places.size === 8) break;
+                }
+                page.found.reason = [page.found.reason, ...places].filter(Boolean).join('; ');
+              }
               return page; })()""",
         ) { answer.complete(it) }
         val page = withTimeoutOrNull(ANSWER_MS) { answer.await() } ?: return null
