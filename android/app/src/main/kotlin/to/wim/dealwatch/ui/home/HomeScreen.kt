@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,27 +23,21 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import to.wim.dealwatch.R
 import to.wim.dealwatch.check.CheckResult
 import to.wim.dealwatch.check.CheckService
 import to.wim.dealwatch.check.Checker
-import to.wim.dealwatch.check.NightJob
 import to.wim.dealwatch.check.Offer
 import to.wim.dealwatch.check.ResultStore
 import to.wim.dealwatch.check.Status
@@ -56,10 +51,6 @@ fun HomeScreen(store: ResultStore, onOpen: (Offer) -> Unit) {
     val context = LocalContext.current
     val results by store.results.collectAsState()
     val left by Checker.left.collectAsState()
-    val messages = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val planned = stringResource(R.string.night_planned)
-    val refused = stringResource(R.string.night_refused)
 
     // The check works without this permission too; there is just no progress to see.
     val askThenCheck = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { check(context, store) }
@@ -75,7 +66,6 @@ fun HomeScreen(store: ResultStore, onOpen: (Offer) -> Unit) {
                 },
             )
         },
-        snackbarHost = { SnackbarHost(messages) },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -94,14 +84,10 @@ fun HomeScreen(store: ResultStore, onOpen: (Offer) -> Unit) {
                             },
                         ) { Text(stringResource(R.string.check_now)) }
                     }
-                    OutlinedButton(
-                        enabled = store.offers.isNotEmpty(),
-                        onClick = {
-                            val message = if (NightJob.schedule(context)) planned else refused
-                            scope.launch { messages.showSnackbar(message) }
-                        },
-                    ) { Text(stringResource(R.string.check_tonight)) }
                 }
+            }
+            item(key = "daily") {
+                Box(Modifier.padding(bottom = 16.dp)) { DailyCheck(enabled = store.offers.isNotEmpty()) }
             }
             itemsIndexed(store.offers, key = { _, offer -> offer.url }) { index, offer ->
                 val outcome = results[offer.url]?.let { resultText(it) } ?: stringResource(R.string.not_checked)

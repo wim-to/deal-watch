@@ -3,9 +3,10 @@
     <string name="app_name">Deal Watch</string>
     <string name="check_now">Controlla ora</string>
     <string name="stop">Interrompi</string>
-    <string name="check_tonight">Controlla stanotte</string>
-    <string name="night_planned">Previsto dopo le 2:00, se il telefono è in carica e connesso al Wi-Fi</string>
-    <string name="night_refused">Android non ha consentito la pianificazione</string>
+    <string name="daily_check">Controllo giornaliero</string>
+    <string name="daily_when">Dopo le %s, in carica e con Wi-Fi</string>
+    <string name="cancel">Annulla</string>
+    <string name="save">Salva</string>
     <string name="share">Condividi risultati</string>
     <string name="no_links">Questa versione non contiene link</string>
     <string name="summary">%1$d di %2$d letti, %3$d bloccati</string>

@@ -3,9 +3,10 @@
     <string name="app_name">Deal Watch</string>
     <string name="check_now">Nu controleren</string>
     <string name="stop">Stoppen</string>
-    <string name="check_tonight">Vannacht controleren</string>
-    <string name="night_planned">Gepland na 2:00, als de telefoon oplaadt en wifi heeft</string>
-    <string name="night_refused">Android weigerde dit te plannen</string>
+    <string name="daily_check">Dagelijkse controle</string>
+    <string name="daily_when">Na %s, tijdens het opladen en op wifi</string>
+    <string name="cancel">Annuleren</string>
+    <string name="save">Opslaan</string>
     <string name="share">Resultaten delen</string>
     <string name="no_links">Deze versie bevat geen links</string>
     <string name="summary">%1$d van %2$d gelezen, %3$d geblokkeerd</string>

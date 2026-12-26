@@ -58,6 +58,6 @@ object Checker {
         }
     }
 
-    private const val LONGEST_MS = 60 * 60_000L
+    private const val LONGEST_MS = 3 * 60 * 60_000L
     private const val PAUSE_MS = 1_000L
 }

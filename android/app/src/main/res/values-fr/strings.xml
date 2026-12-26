@@ -3,9 +3,10 @@
     <string name="app_name">Deal Watch</string>
     <string name="check_now">Vérifier maintenant</string>
     <string name="stop">Arrêter</string>
-    <string name="check_tonight">Vérifier cette nuit</string>
-    <string name="night_planned">Prévu après 2:00, si le téléphone est en charge et en Wi-Fi</string>
-    <string name="night_refused">Android a refusé de planifier la vérification</string>
+    <string name="daily_check">Vérification quotidienne</string>
+    <string name="daily_when">Après %s, en charge et en Wi-Fi</string>
+    <string name="cancel">Annuler</string>
+    <string name="save">Enregistrer</string>
     <string name="share">Partager les résultats</string>
     <string name="no_links">Cette version ne contient aucun lien</string>
     <string name="summary">%1$d sur %2$d lus, %3$d bloqués</string>

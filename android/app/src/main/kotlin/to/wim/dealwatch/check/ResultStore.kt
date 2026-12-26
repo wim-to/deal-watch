@@ -32,7 +32,9 @@ class ResultStore private constructor(context: Context) {
 
     fun report(): String {
         val phone = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, WebView ${WebView.getCurrentWebViewPackage()?.versionName}"
-        return (listOf(phone) + offers.map { current.value[it.url]?.reportLine(it) ?: "${it.shop} | not checked" }).joinToString("\n")
+        val counts = current.value.values.groupingBy { it.status }.eachCount().map { "${it.key} ${it.value}" }
+        val lines = offers.mapIndexed { index, offer -> "${index + 1} | ${current.value[offer.url]?.reportLine(offer) ?: "${offer.shop} | not checked"}" }
+        return (listOf(phone, "${offers.size} links: ${counts.joinToString()}") + lines).joinToString("\n")
     }
 
     private fun write(all: Map<String, CheckResult>) {

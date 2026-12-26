@@ -80,4 +80,10 @@ class PageVisitTest {
         assertEquals(Size.Listed, resultOf("ok", "", 9.0, "EUR", sizeSeen = false, sizeListed = true, sizeUnknown = false).size)
         assertEquals(Status.None, resultOf("selector", "invalid", null, null, sizeSeen = false, sizeListed = false, sizeUnknown = false).status)
     }
+
+    @Test
+    fun `the report explains only what could not be read`() {
+        assertEquals("shop.be | Ok | EUR 99.0 | InStock | before € 99 | 0s | screen off", inStock.reportLine(offer))
+        assertEquals("shop.be | Blocked | before € 99 | 0s | screen off | http 403 | https://www.shop.be/p/1", CheckResult(Status.Blocked, httpCode = 403).reportLine(offer))
+    }
 }

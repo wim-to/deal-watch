@@ -8,8 +8,9 @@ It is built on the owner's Android app template: Kotlin, Compose, Material 3, An
 
 ## What it does
 - **Check now** checks all links and keeps going when the screen is locked.
-- **Check tonight** does the same after 2:00, while the phone is charging and on Wi-Fi. Android picks the
-  exact moment and may split the round in parts.
+- **Daily check** does the same every day after the time you set, while the phone is charging and on
+  Wi-Fi. Android picks the exact moment and may split the round in parts. After a restart of the phone,
+  open the app once to plan it again.
 - Tapping a shop opens its page. **Read page** reads it as it is on the screen, for example after a robot
   check that you answered yourself. The app never tries to get around such a check, and it doesn't
   pretend to be another browser.

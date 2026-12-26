@@ -3,9 +3,10 @@
     <string name="app_name">Deal Watch</string>
     <string name="check_now">Check now</string>
     <string name="stop">Stop</string>
-    <string name="check_tonight">Check tonight</string>
-    <string name="night_planned">Planned after 2:00, while the phone is charging and on Wi-Fi</string>
-    <string name="night_refused">Android refused to plan this</string>
+    <string name="daily_check">Daily check</string>
+    <string name="daily_when">After %s, while charging and on Wi-Fi</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
     <string name="share">Share results</string>
     <string name="no_links">This version has no links in it</string>
     <string name="summary">%1$d of %2$d read, %3$d blocked</string>

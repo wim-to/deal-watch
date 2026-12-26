@@ -21,11 +21,13 @@ data class CheckResult(
     val isRead: Boolean get() = status == Status.Ok || status == Status.SoldOut
 
     /** For the test report: fixed English words, so that every phone's report reads the same. */
-    fun reportLine(offer: Offer): String =
-        listOf(
-            offer.shop, status.name, price?.let { "${currency ?: "EUR"} $it" }.orEmpty(), "size ${size.name}", "before ${offer.expected}",
-            "http $httpCode", "${millis / 1000}s", if (screenOn) "screen on" else "screen off", run, reason, title,
-        ).joinToString(" | ")
+    fun reportLine(offer: Offer): String {
+        val found = listOf(status.name, price?.let { "${currency ?: "EUR"} $it" }, size.takeIf { it != Size.NotAsked }?.name)
+        val visit = listOf("before ${offer.expected}", "${millis / 1000}s", if (screenOn) "screen on" else "screen off", run)
+        // Only a page that could not be read needs explaining.
+        val trouble = if (isRead) emptyList() else listOf("http $httpCode", reason, title, offer.url)
+        return (listOf(offer.shop) + found + visit + trouble).filterNot { it.isNullOrEmpty() }.joinToString(" | ")
+    }
 }
 
 /** Turns the words of extract.js into a [CheckResult]. */
