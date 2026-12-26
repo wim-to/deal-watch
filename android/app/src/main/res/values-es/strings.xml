@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deal Watch</string>
+    <string name="check_now">Comprobar ahora</string>
+    <string name="stop">Detener</string>
+    <string name="check_tonight">Comprobar esta noche</string>
+    <string name="night_planned">Previsto después de las 2:00, si el teléfono está cargando y con wifi</string>
+    <string name="night_refused">Android no permitió programarlo</string>
+    <string name="share">Compartir resultados</string>
+    <string name="no_links">Esta versión no contiene enlaces</string>
+    <string name="summary">%1$d de %2$d leídos, %3$d bloqueados</string>
+    <string name="not_checked">Aún sin comprobar</string>
+    <string name="now_and_before">%1$s\nAntes: %2$s</string>
+    <string name="check_running">Comprobando precios</string>
+    <plurals name="check_left">
+        <item quantity="one">Queda %d enlace</item>
+        <item quantity="many">Quedan %d enlaces</item>
+        <item quantity="other">Quedan %d enlaces</item>
+    </plurals>
+    <string name="back">Atrás</string>
+    <string name="read_page">Leer página</string>
+    <string name="page_read">Leído: %s</string>
+    <string name="price_and_size">%1$s · %2$s</string>
+    <string name="size_in_stock">talla disponible</string>
+    <string name="size_listed">talla indicada, disponibilidad desconocida</string>
+    <string name="size_unknown">talla no encontrada</string>
+    <string name="result_size_sold_out">Tu talla está agotada</string>
+    <string name="result_sold_out">Agotado</string>
+    <string name="result_gone">La página ya no existe</string>
+    <string name="result_blocked">Bloqueado por la tienda</string>
+    <string name="result_other_site">Redirigido a otro sitio</string>
+    <string name="result_unreachable">No se pudo abrir la página</string>
+    <string name="result_ambiguous">Varios precios, no está claro cuál</string>
+    <string name="result_none">No se encontró ningún precio</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deal Watch</string>
+    <string name="check_now">Check now</string>
+    <string name="stop">Stop</string>
+    <string name="check_tonight">Check tonight</string>
+    <string name="night_planned">Planned after 2:00, while the phone is charging and on Wi-Fi</string>
+    <string name="night_refused">Android refused to plan this</string>
+    <string name="share">Share results</string>
+    <string name="no_links">This version has no links in it</string>
+    <string name="summary">%1$d of %2$d read, %3$d blocked</string>
+    <string name="not_checked">Not checked yet</string>
+    <string name="now_and_before">%1$s\nBefore: %2$s</string>
+    <string name="check_running">Checking prices</string>
+    <plurals name="check_left">
+        <item quantity="one">%d link left</item>
+        <item quantity="other">%d links left</item>
+    </plurals>
+    <string name="back">Back</string>
+    <string name="read_page">Read page</string>
+    <string name="page_read">Read: %s</string>
+    <string name="price_and_size">%1$s · %2$s</string>
+    <string name="size_in_stock">size in stock</string>
+    <string name="size_listed">size listed, stock unknown</string>
+    <string name="size_unknown">size not found</string>
+    <string name="result_size_sold_out">Your size is sold out</string>
+    <string name="result_sold_out">Sold out</string>
+    <string name="result_gone">Page is gone</string>
+    <string name="result_blocked">Blocked by the shop</string>
+    <string name="result_other_site">Sent to another site</string>
+    <string name="result_unreachable">Could not open the page</string>
+    <string name="result_ambiguous">Several prices, unclear which</string>
+    <string name="result_none">No price found</string>
+</resources>

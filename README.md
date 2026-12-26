@@ -8,6 +8,7 @@ A Chrome extension that rereads the prices of the offers in a Notion database an
 | [Installation](docs/installation.md) | Notion token, loading the extension, updating |
 | [Architecture](docs/architecture.md) | How a price gets from a shop to Notion |
 | [Technical decisions](docs/decisions.md) | Trade-offs and what was rejected |
+| [Android test app](android/README.md) | Tries out whether a phone can do the checks instead |
 | [Agent skill](.claude/skills/deal-watch/SKILL.md) | What the agent does in its recurring round, how to set it up, and the meaning of every Notion field |
 
 ## What it does

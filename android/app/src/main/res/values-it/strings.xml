@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deal Watch</string>
+    <string name="check_now">Controlla ora</string>
+    <string name="stop">Interrompi</string>
+    <string name="check_tonight">Controlla stanotte</string>
+    <string name="night_planned">Previsto dopo le 2:00, se il telefono è in carica e connesso al Wi-Fi</string>
+    <string name="night_refused">Android non ha consentito la pianificazione</string>
+    <string name="share">Condividi risultati</string>
+    <string name="no_links">Questa versione non contiene link</string>
+    <string name="summary">%1$d di %2$d letti, %3$d bloccati</string>
+    <string name="not_checked">Non ancora controllato</string>
+    <string name="now_and_before">%1$s\nPrima: %2$s</string>
+    <string name="check_running">Controllo dei prezzi</string>
+    <plurals name="check_left">
+        <item quantity="one">Resta %d link</item>
+        <item quantity="many">Restano %d link</item>
+        <item quantity="other">Restano %d link</item>
+    </plurals>
+    <string name="back">Indietro</string>
+    <string name="read_page">Leggi pagina</string>
+    <string name="page_read">Letto: %s</string>
+    <string name="price_and_size">%1$s · %2$s</string>
+    <string name="size_in_stock">taglia disponibile</string>
+    <string name="size_listed">taglia indicata, disponibilità sconosciuta</string>
+    <string name="size_unknown">taglia non trovata</string>
+    <string name="result_size_sold_out">La tua taglia è esaurita</string>
+    <string name="result_sold_out">Esaurito</string>
+    <string name="result_gone">La pagina non esiste più</string>
+    <string name="result_blocked">Bloccato dal negozio</string>
+    <string name="result_other_site">Reindirizzato a un altro sito</string>
+    <string name="result_unreachable">Impossibile aprire la pagina</string>
+    <string name="result_ambiguous">Più prezzi, non è chiaro quale</string>
+    <string name="result_none">Nessun prezzo trovato</string>
+</resources>

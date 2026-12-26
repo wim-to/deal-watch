@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deal Watch</string>
+    <string name="check_now">Jetzt prüfen</string>
+    <string name="stop">Stoppen</string>
+    <string name="check_tonight">Heute Nacht prüfen</string>
+    <string name="night_planned">Geplant nach 2:00, wenn das Handy lädt und WLAN hat</string>
+    <string name="night_refused">Android hat die Planung abgelehnt</string>
+    <string name="share">Ergebnisse teilen</string>
+    <string name="no_links">Diese Version enthält keine Links</string>
+    <string name="summary">%1$d von %2$d gelesen, %3$d blockiert</string>
+    <string name="not_checked">Noch nicht geprüft</string>
+    <string name="now_and_before">%1$s\nVorher: %2$s</string>
+    <string name="check_running">Preise werden geprüft</string>
+    <plurals name="check_left">
+        <item quantity="one">Noch %d Link</item>
+        <item quantity="other">Noch %d Links</item>
+    </plurals>
+    <string name="back">Zurück</string>
+    <string name="read_page">Seite lesen</string>
+    <string name="page_read">Gelesen: %s</string>
+    <string name="price_and_size">%1$s · %2$s</string>
+    <string name="size_in_stock">Größe auf Lager</string>
+    <string name="size_listed">Größe gelistet, Bestand unbekannt</string>
+    <string name="size_unknown">Größe nicht gefunden</string>
+    <string name="result_size_sold_out">Deine Größe ist ausverkauft</string>
+    <string name="result_sold_out">Ausverkauft</string>
+    <string name="result_gone">Seite existiert nicht mehr</string>
+    <string name="result_blocked">Vom Shop blockiert</string>
+    <string name="result_other_site">Zu einer anderen Website umgeleitet</string>
+    <string name="result_unreachable">Seite konnte nicht geöffnet werden</string>
+    <string name="result_ambiguous">Mehrere Preise, unklar welcher</string>
+    <string name="result_none">Kein Preis gefunden</string>
+</resources>

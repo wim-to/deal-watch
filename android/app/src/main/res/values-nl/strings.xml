@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deal Watch</string>
+    <string name="check_now">Nu controleren</string>
+    <string name="stop">Stoppen</string>
+    <string name="check_tonight">Vannacht controleren</string>
+    <string name="night_planned">Gepland na 2:00, als de telefoon oplaadt en wifi heeft</string>
+    <string name="night_refused">Android weigerde dit te plannen</string>
+    <string name="share">Resultaten delen</string>
+    <string name="no_links">Deze versie bevat geen links</string>
+    <string name="summary">%1$d van %2$d gelezen, %3$d geblokkeerd</string>
+    <string name="not_checked">Nog niet gecontroleerd</string>
+    <string name="now_and_before">%1$s\nEerder: %2$s</string>
+    <string name="check_running">Prijzen controleren</string>
+    <plurals name="check_left">
+        <item quantity="one">Nog %d link</item>
+        <item quantity="other">Nog %d links</item>
+    </plurals>
+    <string name="back">Terug</string>
+    <string name="read_page">Pagina lezen</string>
+    <string name="page_read">Gelezen: %s</string>
+    <string name="price_and_size">%1$s · %2$s</string>
+    <string name="size_in_stock">maat op voorraad</string>
+    <string name="size_listed">maat vermeld, voorraad onbekend</string>
+    <string name="size_unknown">maat niet gevonden</string>
+    <string name="result_size_sold_out">Je maat is uitverkocht</string>
+    <string name="result_sold_out">Uitverkocht</string>
+    <string name="result_gone">Pagina bestaat niet meer</string>
+    <string name="result_blocked">Geblokkeerd door de winkel</string>
+    <string name="result_other_site">Doorgestuurd naar een andere site</string>
+    <string name="result_unreachable">Pagina kon niet openen</string>
+    <string name="result_ambiguous">Meerdere prijzen, onduidelijk welke</string>
+    <string name="result_none">Geen prijs gevonden</string>
+</resources>

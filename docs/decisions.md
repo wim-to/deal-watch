@@ -1,5 +1,9 @@
 # Technical decisions
 
+## An Android test app before moving the checks to a phone (2026-12-26)
+
+A phone is always online and a computer isn't, so the checks may move there. The [test app](../android/README.md) first finds out how many shops can be read from an invisible WebView, also at night. It uses the owner's Android template and the extension's own `extract.js`. Rejected: GeckoView, which adds about 100 MB for its own browser engine, and making the WebView look like Chrome, because a shop that refuses it should be able to.
+
 ## Notion is the only link between agent and extension (2026-12-24)
 
 Both read and write the same rows, each in its own fields. There is nothing to synchronise, and a closed browser is only a pause. Rejected: letting the agent hand offers to the extension directly, which needs a server or a message channel and gives two lists.
